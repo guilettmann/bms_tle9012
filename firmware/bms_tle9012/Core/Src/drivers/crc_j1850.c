@@ -3,7 +3,7 @@
  * @brief   Implementacao dos CRCs do protocolo iso UART do TLE9012.
  */
 
-#include "crc_j1850.h"
+#include "drivers/crc_j1850.h"
 
 /* Implementacao bit a bit em vez de lookup table: um frame tem no maximo 5 bytes,
  * ou seja 40 iteracoes (~0,3 us a 170 MHz) contra ~30 us de duracao do proprio

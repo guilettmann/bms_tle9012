@@ -1,0 +1,104 @@
+/**
+ * @file    cfg_can.h
+ * @brief   Mapa de mensagens CAN do BMS. PROPOSTA inicial: trocar aqui quando a
+ *          VCU / datalogger definirem o deles.
+ *
+ * CAN classica, 500 kbit/s, IDs de 11 bits, little-endian (byte menos
+ * significativo primeiro). Escalas:
+ *   tensao de celula   1 mV/bit, uint16
+ *   tensao do pack     100 mV/bit, uint16
+ *   temperatura        0,1 C/bit, int16
+ *
+ * --- TX (BMS -> carro) ------------------------------------------------------
+ * STATUS   0x600  100 ms
+ *   b0 flags: bit0 saida de falha em alto | bit1 saida travada | bit2 balanceando
+ *             bit3 cadeia ok | bit4 dados validos | bit5 injecao/forcamento ativo
+ *             bit6 balanceamento habilitado | bit7 SDC fechado
+ *   b1 falha principal (fault_id_t, 0xFF = nenhuma)   b2 no   b3 celula/canal
+ *   b4 modo (BMS_MODE)   b5 contador de vida   b6..b7 numero de falhas ativas
+ * PACK     0x601  100 ms
+ *   b0..1 tensao do pack   b2..3 menor celula   b4..5 maior celula
+ *   b6 indice global da menor   b7 indice global da maior
+ * TEMP     0x602  500 ms
+ *   b0..1 maior temp de celula   b2..3 menor temp de celula   b4..5 maior temp de placa
+ *   b6 indice global do NTC mais quente   b7 sensores validos (saturado em 255)
+ * FAULTS   0x603  500 ms
+ *   b0..3 mascara de falhas ativas (bit = fault_id_t)   b4..7 mascara de travadas
+ * BALANCE  0x604  500 ms
+ *   b0 grupos balanceando   b1 PWM da CSC mais limitada (0..8)   b2..3 alvo (menor celula)
+ *   b4..5 potencia estimada total, em 100 mW   b6..7 reservado
+ * CELLS    0x610  multiplexada: b0 indice do quadro k, b1..6 celulas 3k, 3k+1, 3k+2
+ * TEMPS    0x611  multiplexada: b0 indice do quadro k, b1..6 sensores 3k, 3k+1, 3k+2
+ * VERSION  0x6FE  1000 ms: b0..2 versao, b3 modo, b4 nos, b5 celulas por no
+ *
+ * --- RX (carro / ferramenta -> BMS) -----------------------------------------
+ * CMD      0x6F0  b0 comando, b1..7 argumentos (ver BMS_CAN_CMD_*)
+ * ACK      0x6F1  resposta: b0 comando, b1 resultado (0 = ok)
+ */
+
+#ifndef CFG_CAN_H
+#define CFG_CAN_H
+
+#include "cfg_mode.h"
+
+#define CFG_CAN_ENABLE              1u
+
+/** 1 = loopback interno (testa a pilha CAN sem transceiver nem barramento). */
+#if BMS_IS_SIM
+  #define CFG_CAN_LOOPBACK          1u
+#else
+  #define CFG_CAN_LOOPBACK          0u
+#endif
+
+/** Bit timing: kernel = PCLK1 = 170 MHz. 170 MHz / 17 = 10 MHz (100 ns por
+ *  quantum); 1 + 15 + 4 = 20 quanta = 500 kbit/s, amostragem em 80 %. */
+#define CFG_CAN_PRESCALER           17u
+#define CFG_CAN_SEG1                15u
+#define CFG_CAN_SEG2                4u
+#define CFG_CAN_SJW                 4u
+
+/* --- IDs --- */
+#define CFG_CAN_ID_STATUS           0x600u
+#define CFG_CAN_ID_PACK             0x601u
+#define CFG_CAN_ID_TEMP             0x602u
+#define CFG_CAN_ID_FAULTS           0x603u
+#define CFG_CAN_ID_BALANCE          0x604u
+#define CFG_CAN_ID_CELLS            0x610u
+#define CFG_CAN_ID_TEMPS            0x611u
+#define CFG_CAN_ID_VERSION          0x6FEu
+#define CFG_CAN_ID_CMD              0x6F0u
+#define CFG_CAN_ID_ACK              0x6F1u
+
+/* --- Periodos (ms) --- */
+#define CFG_CAN_PERIOD_STATUS_MS    100u
+#define CFG_CAN_PERIOD_PACK_MS      100u
+#define CFG_CAN_PERIOD_TEMP_MS      500u
+#define CFG_CAN_PERIOD_FAULTS_MS    500u
+#define CFG_CAN_PERIOD_BALANCE_MS   500u
+#define CFG_CAN_PERIOD_VERSION_MS   1000u
+
+/** Quadros multiplexados de celulas e de temperaturas: quantos por rodada e de
+ *  quanto em quanto tempo. 140 celulas / 3 = 47 quadros; 4 a cada 20 ms = ~240 ms
+ *  para o pack inteiro. */
+#define CFG_CAN_MUX_PERIOD_MS       20u
+#define CFG_CAN_MUX_FRAMES_PER_TICK 4u
+
+/* --- Comandos (b0 do CMD) --- */
+#define BMS_CAN_CMD_FAULT_RESET     0x01u  /* reset de falhas travadas e da saida        */
+#define BMS_CAN_CMD_INJECT          0x02u  /* b1 = test_inject_t, b2 = no                */
+#define BMS_CAN_CMD_BAL_ENABLE      0x03u  /* b1 = 0 desliga, 1 liga                     */
+#define BMS_CAN_CMD_PARAM_SET       0x04u  /* b1 = id do parametro, b2..5 = valor int32  */
+#define BMS_CAN_CMD_PARAM_SAVE      0x05u  /* grava a tabela atual na flash              */
+#define BMS_CAN_CMD_PARAM_DEFAULTS  0x06u  /* volta aos defaults (sem gravar)            */
+#define BMS_CAN_CMD_FORCE_OUT       0x07u  /* b1 = 0 auto, 1 forca falha, 2 forca OK     */
+#define BMS_CAN_CMD_FORCE_BAL       0x08u  /* b1 = no (0xFF = sai), b2..3 = mascara      */
+#define BMS_CAN_CMD_PARAM_GET       0x09u  /* b1 = id; ACK traz o valor em b2..5         */
+
+/** Comandos de teste (INJECT, FORCE_*) so sao aceitos pela CAN se isto for 1. */
+#if BMS_IS_VEHICLE
+  #define CFG_CAN_ALLOW_TEST_CMDS   0u
+#else
+  #define CFG_CAN_ALLOW_TEST_CMDS   1u
+#endif
+
+#endif /* CFG_CAN_H */
