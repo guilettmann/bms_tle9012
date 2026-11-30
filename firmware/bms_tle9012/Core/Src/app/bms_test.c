@@ -26,8 +26,16 @@ static struct
 } s_undo;
 #endif
 
+/** Nome de cada tipo de injecao, na ordem de test_inject_t. */
+static const char *const s_inject_name[TEST_INJECT_COUNT] =
+{
+  "NONE", "CELL_OV", "CELL_UV", "CELL_OT", "CELL_UT", "OPEN_WIRE",
+  "TEMP_SENSOR", "COMM_LOSS", "OVERCURRENT"
+};
+
 void bms_test_init(void)
 {
+  bms.test.inject_name    = s_inject_name[TEST_INJECT_NONE];
   bms.test.inject_req     = TEST_INJECT_NONE;
   bms.test.inject_active  = TEST_INJECT_NONE;
   bms.test.force_bal_node = 0xFFu;
@@ -269,6 +277,7 @@ static void apply(uint8_t type)
 #endif
 
   bms.test.inject_active = type;
+  bms.test.inject_name   = (type < TEST_INJECT_COUNT) ? s_inject_name[type] : "?";
 
   /* Cada troca de injecao pede um reset: a falha do teste anterior, que ja nao
    * esta presente, solta; o que ainda for real continua travado (R-74). Assim

@@ -39,6 +39,12 @@
 
 /* --- Verificacoes de coerencia ------------------------------------------- */
 
+/* Liga/desliga que nao pode sumir: macro indefinido vale 0 no #if e desligaria a
+ * funcao em silencio. */
+#if !defined(CFG_CURRENT_ENABLE) || !defined(CFG_OPEN_LOAD_ENABLE) || !defined(CFG_CSC_LED_ENABLE) ||     !defined(CFG_CAN_ENABLE) || !defined(CFG_TEST_FORCE_ENABLE) || !defined(CFG_TEST_INJECT_ENABLE)
+#error "Um macro de liga/desliga (CFG_*_ENABLE) nao esta definido neste modo"
+#endif
+
 _Static_assert((CFG_CHAIN_NODES >= 1u) && (CFG_CHAIN_NODES <= 38u),
                "TLE9012 suporta ate 38 CIs na cadeia (DS12, p. 1)");
 _Static_assert((CFG_NODE_ID_BASE >= 1u) &&

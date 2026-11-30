@@ -19,6 +19,8 @@ void bms_output_init(void)
   bms.out.line_fault = 1u;
   bms.out.latched    = 0u;
   bms.out.cause      = (uint8_t)FAULT_NONE;
+  bms.out.cause_name = "NONE";
+  bms.out.cause_text = "Sem falha";
 }
 
 void bms_output_update(uint32_t now_ms)
@@ -41,7 +43,9 @@ void bms_output_update(uint32_t now_ms)
       ((bms.sys.ready != 0u) || (CFG_FAULT_NO_LATCH_BEFORE_READY == 0u)))
   {
     o->latched = 1u;
-    o->cause   = bms.fault.top;
+    o->cause      = bms.fault.top;
+    o->cause_name = bms_fault_name((fault_id_t)o->cause);
+    o->cause_text = bms_fault_text((fault_id_t)o->cause);
     o->trip_count++;
   }
 

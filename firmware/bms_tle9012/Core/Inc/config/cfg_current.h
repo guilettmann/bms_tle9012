@@ -18,12 +18,9 @@
 
 #include "cfg_mode.h"
 
-/** Bancada com a placa de avaliacao nao tem sensor: o pino ficaria solto. */
-#if BMS_IS_BENCH
-  #define CFG_CURRENT_ENABLE        0u
-#else
-  #define CFG_CURRENT_ENABLE        1u
-#endif
+/** 1 = le o sensor de corrente (em todos os modos). 0 = desliga a leitura, as
+ *  falhas de corrente e o quadro CAN 0x605 -- use 0 se o pino A0 ficar solto. */
+#define CFG_CURRENT_ENABLE          1u
 
 /* --- Sensor --- */
 #define CFG_CURRENT_SENS_UV_PER_A   5333      /* S, em uV/A (800 mV / 150 A)      */

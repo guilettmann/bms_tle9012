@@ -23,6 +23,14 @@ static const fault_def_t s_def[FAULT_COUNT] =
 #undef X
 };
 
+/** Nome curto de cada falha, gerado do ID da tabela ("CELL_OV"). */
+static const char *const s_name[FAULT_COUNT] =
+{
+#define X(id, en, set_ms, clr_ms, latch, action, text) #id,
+  BMS_FAULT_TABLE(X)
+#undef X
+};
+
 static uint8_t s_prev_cond[FAULT_COUNT];
 
 void bms_fault_set(fault_id_t id, bool cond, uint8_t node, uint8_t index)
@@ -52,6 +60,27 @@ const char *bms_fault_text(fault_id_t id)
   return (id < FAULT_COUNT) ? s_def[id].text : "";
 }
 
+const char *bms_fault_name(fault_id_t id)
+{
+  return (id < FAULT_COUNT) ? s_name[id] : "NONE";
+}
+
+/** Acrescenta um nome a lista de ativas, sem passar do tamanho. */
+static void list_add(char *list, uint32_t *len, const char *name)
+{
+  if (*len != 0u)
+  {
+    if ((*len + 2u) >= BMS_FAULT_LIST_LEN) { return; }
+    list[(*len)++] = ',';
+    list[(*len)++] = ' ';
+  }
+  while ((*name != '\0') && ((*len + 1u) < BMS_FAULT_LIST_LEN))
+  {
+    list[(*len)++] = *name++;
+  }
+  list[*len] = '\0';
+}
+
 uint8_t bms_fault_action(fault_id_t id)
 {
   return (id < FAULT_COUNT) ? s_def[id].action : FA_WARN;
@@ -75,6 +104,9 @@ void bms_fault_update(uint32_t now_ms)
   f->trip         = 0u;
   f->bal_inhibit  = 0u;
   f->top          = (uint8_t)FAULT_NONE;
+
+  uint32_t list_len = 0u;
+  f->active_list[0] = '\0';
 
   for (uint8_t id = 0u; id < (uint8_t)FAULT_COUNT; id++)
   {
@@ -132,6 +164,7 @@ void bms_fault_update(uint32_t now_ms)
       f->latched_mask |= (1uL << id);
     }
     f->n_active++;
+    list_add(f->active_list, &list_len, s_name[id]);
 
     if (f->top == (uint8_t)FAULT_NONE)   /* ordem da tabela = prioridade */
     {
@@ -153,5 +186,12 @@ void bms_fault_update(uint32_t now_ms)
     {
       /* FA_WARN: so aparece nas mascaras e na CAN */
     }
+  }
+
+  f->top_name = bms_fault_name((fault_id_t)f->top);
+  f->top_text = (f->top < (uint8_t)FAULT_COUNT) ? s_def[f->top].text : "Sem falha";
+  if (list_len == 0u)
+  {
+    list_add(f->active_list, &list_len, "Nenhuma");
   }
 }

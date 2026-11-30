@@ -25,8 +25,9 @@ void bms_fault_update(uint32_t now_ms);
  *  com a condicao presente (R-74). */
 void bms_fault_request_reset(void);
 
-/** Texto da falha (tabela) e acao. */
+/** Texto da falha (descricao da tabela), nome curto ("CELL_OV") e acao. */
 const char *bms_fault_text(fault_id_t id);
+const char *bms_fault_name(fault_id_t id);
 uint8_t     bms_fault_action(fault_id_t id);
 
 #endif /* BMS_FAULT_H */

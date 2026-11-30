@@ -41,6 +41,9 @@ typedef enum
 
 _Static_assert(FAULT_COUNT <= 32, "Mascara de falhas e de 32 bits (CAN 0x603)");
 
+/** Tamanho do texto com a lista de falhas ativas (bms.fault.active_list). */
+#define BMS_FAULT_LIST_LEN  160u
+
 /* ==========================================================================
  * Parametros: struct gerada da tabela de cfg_params.h
  * ========================================================================== */
@@ -146,6 +149,9 @@ typedef struct
   uint32_t latched_mask;
   uint8_t  n_active;
   uint8_t  top;                   /**< fault_id_t da falha principal (prioridade) */
+  const char *top_name;           /**< nome da falha principal, ex.: "CELL_OV"     */
+  const char *top_text;           /**< descricao, ex.: "Sobretensao de celula"     */
+  char     active_list[BMS_FAULT_LIST_LEN]; /**< todas as ativas, ex.: "CELL_OV, CELL_DELTA" */
   uint8_t  top_node;
   uint8_t  top_index;
   uint8_t  trip;                  /**< alguma FA_TRIP ativa                       */
@@ -200,6 +206,8 @@ typedef struct
   uint8_t  line_fault;         /**< 1 = linha de falha em alto                   */
   uint8_t  latched;            /**< trava da saida (D17)                         */
   uint8_t  cause;              /**< fault_id_t que travou a saida                */
+  const char *cause_name;      /**< nome da falha que travou a saida             */
+  const char *cause_text;      /**< descricao da falha que travou a saida        */
   uint32_t trip_count;
   uint32_t reset_count;
   uint32_t reset_refused;      /**< resets ignorados por falha ativa (R-74)      */
@@ -210,6 +218,7 @@ typedef struct
   volatile uint8_t inject_req;     /**< CMD: test_inject_t a injetar             */
   volatile uint8_t inject_node;    /**< CMD: no alvo (comunicacao e simulacao)   */
   uint8_t  inject_active;
+  const char *inject_name;         /**< injecao ativa em texto, ex.: "CELL_OV" */
   uint8_t  inject_status;          /**< 0 ok, 1 nao suportado, 2 sem dado, 3 erro de comunicacao */
   volatile uint8_t force_out;      /**< CMD: 0 auto, 1 forca falha, 2 forca OK   */
   volatile uint8_t force_bal_node; /**< CMD: no para balancear a mao (0xFF = auto) */
