@@ -100,6 +100,19 @@
 #define CFG_TEST_BUTTON_ENABLE      1u
 
 /* ==========================================================================
+ * Sensor de corrente do pack (LEM HO 150-S, via divisor + buffer)
+ * ==========================================================================
+ * PA0 = ADC1_IN1 = pino A0 do conector Arduino da Nucleo. O sinal chega ja
+ * atenuado (divisor de cfg_current.h) e bufferizado por operacional.
+ */
+#define CFG_CURRENT_ADC_INSTANCE    ADC1
+#define CFG_CURRENT_ADC_CHANNEL     ADC_CHANNEL_1
+#define CFG_CURRENT_GPIO_PORT       GPIOA
+#define CFG_CURRENT_GPIO_PIN        GPIO_PIN_0
+#define CFG_CURRENT_GPIO_CLK_ENABLE() __HAL_RCC_GPIOA_CLK_ENABLE()
+#define CFG_CURRENT_ADC_CLK_ENABLE()  __HAL_RCC_ADC12_CLK_ENABLE()
+
+/* ==========================================================================
  * CAN (FDCAN1, modo classico)
  * ==========================================================================
  * PA11 = FDCAN1_RX, PA12 = FDCAN1_TX, AF9. Na Nucleo ficam no conector morpho

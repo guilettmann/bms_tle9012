@@ -37,6 +37,7 @@ typedef struct
   uint8_t  ntc_short[CFG_CHAIN_NODES];          /**< bit = NTC em curto             */
   uint8_t  link_break_at;                       /**< nos a partir deste nao respondem */
   int16_t  trend_mv_per_s;                      /**< +carga / -descarga, todas as celulas */
+  int32_t  current_ma;                          /**< corrente do pack vista pelo sensor (+ = descarga) */
   uint32_t frames;                              /**< quadros processados            */
 } port_sim_model_t;
 

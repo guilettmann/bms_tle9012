@@ -65,6 +65,7 @@ static void restore(void)
     case TEST_INJECT_OPEN_WIRE:    bms_sim.open_wire[s_undo.node] = (uint16_t)s_undo.old;          break;
     case TEST_INJECT_TEMP_SENSOR:  bms_sim.ntc_open[s_undo.node]  = (uint8_t)s_undo.old;           break;
     case TEST_INJECT_COMM_LOSS:    bms_sim.link_break_at = PORT_SIM_NO_BREAK;                       break;
+    case TEST_INJECT_OVERCURRENT:  bms_sim.current_ma = (int32_t)s_undo.old;                        break;
     default:                                                                                        break;
   }
   s_undo.kind = TEST_INJECT_NONE;
@@ -146,6 +147,11 @@ static uint8_t apply_sim(uint8_t type, uint8_t n)
 
     case TEST_INJECT_COMM_LOSS:
       bms_sim.link_break_at = n;
+      return TEST_STATUS_OK;
+
+    case TEST_INJECT_OVERCURRENT:
+      s_undo.old = (uint32_t)bms_sim.current_ma;
+      bms_sim.current_ma = ((int32_t)bms.params.cur_dis_max_a + 20) * 1000;
       return TEST_STATUS_OK;
 
     default:
@@ -230,6 +236,7 @@ static uint8_t apply_hw(uint8_t type, uint8_t n)
 #endif
 
     case TEST_INJECT_TEMP_SENSOR:
+    case TEST_INJECT_OVERCURRENT:   /* exigem abrir o NTC / passar corrente de verdade */
       return TEST_STATUS_UNSUPPORTED;
 
     case TEST_INJECT_COMM_LOSS:

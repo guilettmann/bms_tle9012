@@ -277,6 +277,27 @@ static void eval_temperature(uint32_t now_ms)
 }
 
 /* ==========================================================================
+ * Corrente
+ * ========================================================================== */
+
+static void eval_current(void)
+{
+#if CFG_CURRENT_ENABLE
+  const int32_t dis_ma = (int32_t)bms.params.cur_dis_max_a * 1000;
+  const int32_t chg_ma = (int32_t)bms.params.cur_chg_max_a * 1000;
+  const bool    oc     = (bms.cur.valid != 0u) && ((bms.cur.ma > dis_ma) || (bms.cur.ma < -chg_ma));
+
+  /* Sensor fora da faixa, ou zero que nao pode ser medido no boot (erro de ate
+   * +-3,75 A no zero nominal): so aviso, o pack continua protegido pelas tensoes. */
+  bms_fault_set(FAULT_CURRENT_SENSOR, (bms.cur.valid == 0u) || (bms.cur.zeroed == 0u), NO_CTX, NO_CTX);
+  bms_fault_set(FAULT_PACK_OVERCURRENT, oc, NO_CTX, NO_CTX);
+#else
+  bms_fault_set(FAULT_CURRENT_SENSOR, false, NO_CTX, NO_CTX);
+  bms_fault_set(FAULT_PACK_OVERCURRENT, false, NO_CTX, NO_CTX);
+#endif
+}
+
+/* ==========================================================================
  * Flags do CI
  * ========================================================================== */
 
@@ -313,6 +334,7 @@ void bms_protect_evaluate(uint32_t now_ms)
   /* --- Medidas --- */
   eval_voltage();
   eval_temperature(now_ms);
+  eval_current();
 
   /* --- Flags do CI --- */
   eval_gen_bit(FAULT_OPEN_WIRE,        TLE9012_DIAG_OL_ERR,       now_ms, NULL);

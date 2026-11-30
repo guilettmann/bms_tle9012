@@ -16,6 +16,7 @@
  *                 de verdade com o divisor da placa eval)
  *   TEMP_SENSOR   (nao suportado: exige abrir o NTC)          NTC aberto no modelo
  *   COMM_LOSS     manda o no alvo dormir                      link cortado no no alvo
+ *   OVERCURRENT   (nao suportado: exige corrente de verdade)  corrente do modelo acima do limite
  *
  * NONE desfaz tudo e restaura os parametros.
  */
@@ -36,6 +37,7 @@ typedef enum
   TEST_INJECT_OPEN_WIRE,
   TEST_INJECT_TEMP_SENSOR,
   TEST_INJECT_COMM_LOSS,
+  TEST_INJECT_OVERCURRENT,
   TEST_INJECT_COUNT
 } test_inject_t;
 

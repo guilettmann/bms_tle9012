@@ -9,6 +9,7 @@
  *   bms.chain   cadeia: pronta, falhas por no, limiares em uso
  *   bms.meas    tensoes por no/celula, minima, maxima, validade e idade
  *   bms.temp    temperaturas por no/canal, brutos e validade
+ *   bms.cur     corrente do pack (sensor LEM), zero, carga acumulada
  *   bms.fault   cada falha: condicao, ativa, travada, contexto, contagem
  *   bms.bal     balanceamento: mascara e PWM por no, motivo de bloqueio
  *   bms.out     saida de falha, trava, LED
@@ -166,6 +167,21 @@ typedef struct
 
 typedef struct
 {
+  int32_t  ma;                 /**< corrente filtrada, mA (+ = descarga)         */
+  int32_t  ma_inst;            /**< ultima leitura, sem filtro                   */
+  uint16_t adc_mv;             /**< tensao no pino do ADC                        */
+  uint16_t sensor_mv;          /**< tensao na saida do sensor (antes do divisor) */
+  uint16_t vdda_mv;            /**< VDDA medido pelo VREFINT                     */
+  int32_t  zero_uv;            /**< zero em uso, na saida do sensor              */
+  uint8_t  valid;              /**< leitura dentro da faixa do sensor            */
+  uint8_t  zeroed;             /**< 1 = zero medido; 0 = zero nominal (2,5 V)    */
+  int32_t  charge_mah;         /**< carga acumulada desde o boot (+ = descarga). So contagem bruta, nao e SOC */
+  uint32_t samples;
+  volatile uint8_t zero_request; /**< CMD: mede o zero agora (so com corrente zero!) */
+} bms_current_state_t;
+
+typedef struct
+{
   volatile uint8_t enable;     /**< CMD: liga/desliga em tempo de execucao       */
   uint8_t  allowed;            /**< todas as condicoes atendidas                 */
   uint8_t  block;              /**< motivo de bloqueio (BAL_BLOCK_*)             */
@@ -218,6 +234,7 @@ typedef struct
   bms_chain_state_t chain;
   bms_meas_state_t  meas;
   bms_temp_state_t  temp;
+  bms_current_state_t cur;
   bms_fault_state_t fault;
   bms_bal_state_t   bal;
   bms_out_state_t   out;

@@ -39,6 +39,7 @@
   X(CHAIN_CONFIG,       1u,    0u,    0u,  1u, FA_TRIP,    "Configuracao do TLE9012 nao confere")  \
   X(CELL_OV,            1u,    0u,    0u,  1u, FA_TRIP,    "Sobretensao de celula")                \
   X(CELL_UV,            1u,    0u,    0u,  1u, FA_TRIP,    "Subtensao de celula")                  \
+  X(PACK_OVERCURRENT,   1u,  500u,    0u,  1u, FA_TRIP,    "Corrente do pack acima do limite")     \
   X(CELL_OT,            1u,    0u,    0u,  1u, FA_TRIP,    "Sobretemperatura de celula")           \
   X(TEMP_HW_OT,         1u,    0u,    0u,  1u, FA_TRIP,    "Sobretemperatura detectada pelo CI")   \
   X(OPEN_WIRE,          1u,  200u,    0u,  1u, FA_TRIP,    "Fio de celula aberto (fusivel)")       \
@@ -54,6 +55,7 @@
   X(BAL_UNDERCURRENT,   1u,    0u,    0u,  0u, FA_WARN,    "Subcorrente de balanceamento")         \
   X(CELL_DELTA,         1u, 5000u, 5000u,  0u, FA_WARN,    "Desbalanceamento acima do aviso")      \
   X(IC_PS_SLEEP,        1u,    0u,    0u,  0u, FA_WARN,    "PS_ERR_SLEEP do TLE9012")              \
+  X(CURRENT_SENSOR,     1u,  500u, 1000u,  0u, FA_WARN,    "Sensor de corrente fora da faixa ou sem zero") \
   X(PARAMS_DEFAULT,     1u,    0u,    0u,  0u, FA_WARN,    "Parametros da flash invalidos: usando default") \
   X(MCU_RESET,          1u,    0u,    0u,  1u, FA_WARN,    "MCU reiniciou pelo watchdog")          \
   X(CAN_BUS,            1u, 1000u, 1000u,  0u, FA_WARN,    "CAN em bus-off ou sem confirmacao")

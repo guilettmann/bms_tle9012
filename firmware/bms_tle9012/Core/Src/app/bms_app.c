@@ -15,6 +15,7 @@
 #include "app/bms_output.h"
 #include "app/bms_test.h"
 #include "app/bms_can.h"
+#include "app/bms_current.h"
 #include "port/port_time.h"
 #include "port/port_wdg.h"
 #include "port/port_io.h"
@@ -52,7 +53,10 @@ void bms_app_init(UART_HandleTypeDef *huart)
   tle9012_bind(port_isouart_transport());
 #endif
 
-  /* 4. CAN e primeira subida da cadeia (se falhar, o laco tenta de novo). */
+  /* 4. Sensor de corrente: zero medido agora, com os contatores ainda abertos. */
+  bms_current_init();
+
+  /* 5. CAN e primeira subida da cadeia (se falhar, o laco tenta de novo). */
   bms_can_init();
   tle9012_wakeup();
   (void)bms_chain_init();
@@ -127,6 +131,7 @@ void bms_app_step(void)
     }
   }
 
+  bms_current_service(now);
   bms_can_service(now);
   bms_output_led(now);
 }

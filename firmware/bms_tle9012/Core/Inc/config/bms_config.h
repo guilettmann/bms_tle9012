@@ -11,6 +11,7 @@
  *   cfg_cell.h     limites de tensao, histerese, fio aberto, desbalanceamento
  *   cfg_temp.h     NTCs: tipo por canal, curvas, limites de temperatura
  *   cfg_balance.h  balanceamento: R_BAL, alvo, orcamento, derating
+ *   cfg_current.h  sensor de corrente do pack (LEM HO 150-S), escala e limites
  *   cfg_fault.h    tabela de falhas (debounce, trava, acao, prioridade)
  *   cfg_can.h      mapa CAN, bit timing, comandos
  *   cfg_params.h   tabela de parametros na flash
@@ -30,6 +31,7 @@
 #include "cfg_cell.h"
 #include "cfg_temp.h"
 #include "cfg_balance.h"
+#include "cfg_current.h"
 #include "cfg_fault.h"
 #include "cfg_can.h"
 #include "cfg_params.h"
@@ -59,5 +61,9 @@ _Static_assert((CFG_PARAMS_ADDR_B - CFG_PARAMS_ADDR_A) >= CFG_PARAMS_REGION_SIZE
                "Copias A e B se sobrepoem");
 _Static_assert((CFG_TEMP_BOARD_CH == 0xFFu) || (CFG_TEMP_BOARD_CH < CFG_TEMP_CHANNELS),
                "NTC de placa fora dos canais ativos");
+
+_Static_assert((CFG_CURRENT_DIS_MAX_A <= CFG_CURRENT_RANGE_A) && (CFG_CURRENT_CHG_MAX_A <= CFG_CURRENT_RANGE_A),
+               "Limite de corrente acima da faixa do sensor");
+_Static_assert((CFG_CURRENT_SIGN == 1) || (CFG_CURRENT_SIGN == -1), "CFG_CURRENT_SIGN e +1 ou -1");
 
 #endif /* BMS_CONFIG_H */

@@ -27,6 +27,10 @@
  * BALANCE  0x604  500 ms
  *   b0 grupos balanceando   b1 PWM da CSC mais limitada (0..8)   b2..3 alvo (menor celula)
  *   b4..5 potencia estimada total, em 100 mW   b6..7 reservado
+ * CURRENT  0x605  100 ms
+ *   b0..1 corrente filtrada (0,1 A, int16, + = descarga)   b2..3 corrente instantanea (0,1 A)
+ *   b4..5 tensao na saida do sensor (mV)   b6 flags: bit0 valida, bit1 zero medido no boot
+ *   b7 reservado
  * CELLS    0x610  multiplexada: b0 indice do quadro k, b1..6 celulas 3k, 3k+1, 3k+2
  * TEMPS    0x611  multiplexada: b0 indice do quadro k, b1..6 sensores 3k, 3k+1, 3k+2
  * VERSION  0x6FE  1000 ms: b0..2 versao, b3 modo, b4 nos, b5 celulas por no
@@ -63,6 +67,7 @@
 #define CFG_CAN_ID_TEMP             0x602u
 #define CFG_CAN_ID_FAULTS           0x603u
 #define CFG_CAN_ID_BALANCE          0x604u
+#define CFG_CAN_ID_CURRENT          0x605u
 #define CFG_CAN_ID_CELLS            0x610u
 #define CFG_CAN_ID_TEMPS            0x611u
 #define CFG_CAN_ID_VERSION          0x6FEu
@@ -75,6 +80,7 @@
 #define CFG_CAN_PERIOD_TEMP_MS      500u
 #define CFG_CAN_PERIOD_FAULTS_MS    500u
 #define CFG_CAN_PERIOD_BALANCE_MS   500u
+#define CFG_CAN_PERIOD_CURRENT_MS   100u
 #define CFG_CAN_PERIOD_VERSION_MS   1000u
 
 /** Quadros multiplexados de celulas e de temperaturas: quantos por rodada e de
@@ -93,6 +99,7 @@
 #define BMS_CAN_CMD_FORCE_OUT       0x07u  /* b1 = 0 auto, 1 forca falha, 2 forca OK     */
 #define BMS_CAN_CMD_FORCE_BAL       0x08u  /* b1 = no (0xFF = sai), b2..3 = mascara      */
 #define BMS_CAN_CMD_PARAM_GET       0x09u  /* b1 = id; ACK traz o valor em b2..5         */
+#define BMS_CAN_CMD_CURRENT_ZERO    0x0Au  /* mede o zero do sensor agora (com corrente zero!) */
 
 /** Comandos de teste (INJECT, FORCE_*) so sao aceitos pela CAN se isto for 1. */
 #if BMS_IS_VEHICLE

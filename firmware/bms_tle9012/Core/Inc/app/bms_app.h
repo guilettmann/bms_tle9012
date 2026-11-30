@@ -3,7 +3,7 @@
  * @brief   Ponto de entrada do BMS. O main.c do CubeMX so chama estas duas funcoes.
  *
  * Laco cooperativo, sem RTOS (D3):
- *   - rapido (cada volta): IWDG, CAN, LED, modelo de simulacao
+ *   - rapido (cada volta): IWDG, corrente, CAN, LED, modelo de simulacao
  *   - ciclo (CFG_CYCLE_MS): cadeia -> tensoes -> diagnostico -> temperatura
  *     (a cada N) -> protecoes -> falhas -> saida -> balanceamento -> testes
  */

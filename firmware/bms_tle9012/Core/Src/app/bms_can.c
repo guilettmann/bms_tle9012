@@ -17,7 +17,7 @@
 #define TEMP_FRAMES   ((TOTAL_TEMPS + 2u) / 3u)
 
 static uint8_t  s_up;
-static uint32_t s_t_status, s_t_pack, s_t_temp, s_t_faults, s_t_bal, s_t_ver, s_t_mux;
+static uint32_t s_t_status, s_t_pack, s_t_temp, s_t_faults, s_t_bal, s_t_ver, s_t_mux, s_t_cur;
 static uint16_t s_cell_frame;
 static uint16_t s_temp_frame;
 static uint8_t  s_alive;
@@ -116,6 +116,24 @@ static void send_balance(void)
   put16(&d[4], (uint16_t)(bms.bal.power_mw / 100u));
   tx(CFG_CAN_ID_BALANCE, d, 8u);
 }
+
+#if CFG_CURRENT_ENABLE
+static int16_t sat16_da(int32_t ma)   /* mA -> 0,1 A, saturado em int16 */
+{
+  const int32_t da = ma / 100;
+  return (int16_t)((da > INT16_MAX) ? INT16_MAX : ((da < INT16_MIN) ? INT16_MIN : da));
+}
+
+static void send_current(void)
+{
+  uint8_t d[8] = {0};
+  put16(&d[0], (uint16_t)sat16_da(bms.cur.ma));
+  put16(&d[2], (uint16_t)sat16_da(bms.cur.ma_inst));
+  put16(&d[4], bms.cur.sensor_mv);
+  d[6] = (uint8_t)(((bms.cur.valid != 0u) ? 0x01u : 0u) | ((bms.cur.zeroed != 0u) ? 0x02u : 0u));
+  tx(CFG_CAN_ID_CURRENT, d, 8u);
+}
+#endif
 
 static void send_version(void)
 {
@@ -216,6 +234,10 @@ static uint8_t handle_cmd(const uint8_t *d, uint8_t len, uint8_t *ack)
       bms_params_defaults();
       return 0u;
 
+    case BMS_CAN_CMD_CURRENT_ZERO:
+      bms.cur.zero_request = 1u;   /* so faz sentido com corrente zero no pack */
+      return 0u;
+
 #if CFG_CAN_ALLOW_TEST_CMDS
     case BMS_CAN_CMD_INJECT:
       if (len < 3u) { return 0xFEu; }
@@ -281,5 +303,10 @@ void bms_can_service(uint32_t now_ms)
   if (port_time_elapsed(&s_t_faults, now_ms, CFG_CAN_PERIOD_FAULTS_MS))  { send_faults();  }
   if (port_time_elapsed(&s_t_bal,    now_ms, CFG_CAN_PERIOD_BALANCE_MS)) { send_balance(); }
   if (port_time_elapsed(&s_t_ver,    now_ms, CFG_CAN_PERIOD_VERSION_MS)) { send_version(); }
+#if CFG_CURRENT_ENABLE
+  if (port_time_elapsed(&s_t_cur,    now_ms, CFG_CAN_PERIOD_CURRENT_MS)) { send_current(); }
+#else
+  (void)s_t_cur;
+#endif
   if (port_time_elapsed(&s_t_mux,    now_ms, CFG_CAN_MUX_PERIOD_MS))     { send_mux();     }
 }
