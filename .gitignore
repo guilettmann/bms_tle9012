@@ -32,6 +32,7 @@ RemoteSystemsTempFiles/
 # Unico PDF versionado: o proprio relatorio.
 docs/*.pdf
 !docs/relatorio_estrutura_software_bms.pdf
+!docs/guia_uso_bms.pdf
 
 # ---------------------------------------------------------------------------
 # KiCad: historico local, travas, backups e preferencias de quem abriu

@@ -1,0 +1,591 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Guia de uso do BMS</title><style>
+
+  :root{
+    --azul:#407E93; --azul-esc:#2F5F70; --ciano:#4FC3D6; --texto:#373435; --cinza:#849196;
+    --linha:#DDE3E6; --fundo-sut:#F4F7F8; --ok:#3E8E5A; --alerta:#B3721E; --risco:#A6413B;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0; padding:0; background:#EBEFF1; color:var(--texto);
+    font-family:"Segoe UI",-apple-system,Roboto,Helvetica,Arial,sans-serif; font-size:10.5pt; line-height:1.6;}
+  .pagina{max-width:840px; margin:24px auto; background:#fff; box-shadow:0 2px 14px rgba(0,0,0,.10);}
+  .topo{padding:26px 44px 18px;} .topo img{width:220px; height:auto; display:block;}
+  .faixa{background:var(--azul); color:#fff; padding:16px 44px 18px; display:flex; justify-content:space-between; align-items:flex-end; gap:24px;}
+  .faixa h1{margin:0; font-size:19pt; font-weight:700; letter-spacing:.2px;}
+  .faixa .sub{margin:4px 0 0; font-size:9.5pt; opacity:.92;}
+  .faixa .meta{text-align:right; font-size:8.5pt; line-height:1.5; opacity:.95; white-space:nowrap;}
+  .identificacao{padding:12px 44px; border-bottom:1px solid var(--linha); font-size:8.5pt; color:var(--cinza);}
+  .identificacao strong{color:var(--texto);}
+  main{padding:8px 44px 40px;}
+  h2{font-size:12pt; color:var(--azul); margin:34px 0 6px; padding-bottom:5px; border-bottom:1.5px solid var(--azul); text-transform:uppercase; letter-spacing:.6px; break-after:avoid;}
+  h3{font-size:10.8pt; margin:22px 0 6px; color:var(--azul-esc); break-after:avoid;}
+  p{margin:9px 0;} ul,ol{margin:9px 0; padding-left:22px;} li{margin:4px 0;}
+  code{font-family:Consolas,"Courier New",monospace; font-size:9.2pt; background:var(--fundo-sut); padding:1px 5px; border-radius:3px; border:1px solid var(--linha); color:var(--azul-esc);}
+  .rot{font-size:7.5pt; text-transform:uppercase; letter-spacing:.8px; color:var(--cinza);}
+  .cit{font-size:8pt; color:var(--cinza); white-space:nowrap;}
+  .indice{background:var(--fundo-sut); border:1px solid var(--linha); padding:16px 22px; margin:18px 0 6px;}
+  .indice .rot{margin-bottom:8px;} .indice ol{margin:0; padding-left:20px; font-size:9.2pt; columns:2; column-gap:28px;}
+  .indice li{margin:3px 0; break-inside:avoid;} .indice a{color:var(--texto); text-decoration:none;}
+  .decisao{border:1.5px solid var(--azul); border-left:5px solid var(--azul); background:var(--fundo-sut); padding:14px 18px; margin:14px 0;}
+  .decisao .peca{font-size:13pt; font-weight:700; color:var(--azul);}
+  .decisao p{margin:6px 0 0; font-size:9.8pt;}
+  .aviso{border-left:4px solid var(--alerta); background:#FCF7EE; padding:12px 16px; margin:14px 0; font-size:9.6pt; break-inside:avoid;}
+  .aviso .rot{color:var(--alerta); margin-bottom:3px;}
+  .nota{border-left:4px solid var(--cinza); background:var(--fundo-sut); padding:12px 16px; margin:14px 0; font-size:9.6pt; color:#4A5458; break-inside:avoid;}
+  .nota .rot{margin-bottom:3px;}
+  .regra{border-left:4px solid var(--risco); background:#FDF5F4; padding:12px 16px; margin:14px 0; font-size:9.6pt; break-inside:avoid;}
+  .regra .rot{color:var(--risco); margin-bottom:3px;}
+  table{width:100%; border-collapse:collapse; margin:12px 0; font-size:9pt;}
+  thead{display:table-header-group;}
+  thead td{background:var(--azul); color:#fff; font-weight:600; padding:7px 9px; font-size:8pt; text-transform:uppercase; letter-spacing:.5px;}
+  tbody td{padding:6px 9px; border-bottom:1px solid var(--linha); vertical-align:top;}
+  tbody tr{break-inside:avoid;}
+  tbody tr:nth-child(even){background:#FAFCFC;}
+  .destaque td{background:#E8F1F4 !important; font-weight:600;}
+  .sim{color:var(--ok); font-weight:600;} .nao{color:var(--risco); font-weight:600;} .talvez{color:var(--alerta); font-weight:600;}
+  td.num{text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap;}
+  td.id{font-family:Consolas,monospace; font-weight:600; color:var(--azul-esc); white-space:nowrap;}
+  .arq{background:var(--fundo-sut); border:1px solid var(--linha); padding:14px 18px; margin:12px 0; font-family:Consolas,"Courier New",monospace; font-size:8.6pt; line-height:1.6; white-space:pre; overflow-x:auto; color:var(--azul-esc); break-inside:avoid;}
+  .refs li{margin:5px 0;}
+  footer{border-top:1px solid var(--linha); margin:0 44px; padding:14px 0 26px; font-size:7.8pt; color:var(--cinza); text-align:center;}
+  @page{ size:A4; margin:12mm 0; }
+  @media print{
+    *{ -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important; }
+    .topo,.faixa,.identificacao,main{ padding-left:14mm; padding-right:14mm; }
+    footer{ margin-left:14mm; margin-right:14mm; }
+    body{background:#fff;} .pagina{box-shadow:none; margin:0; max-width:none;}
+  }
+  .passos li{margin:6px 0;} .indice ol{columns:2;} td code{font-size:8.4pt;} .quebra{break-before:page;}
+</style></head>
+<body><div class="pagina">
+<div class="topo"><img src="logo_ampera.png" alt="AMPERA"></div>
+<div class="faixa">
+  <div><h1>Guia de uso do BMS</h1>
+  <p class="sub">Como gravar, configurar, parametrizar e testar o firmware do BMS (TLE9012 + STM32G491) nos três modos</p></div>
+  <div class="meta">Guia de uso<br>Rev. 1.0 · firmware 2.0.0<br>30/11/2026</div>
+</div>
+<div class="identificacao"><strong>Equipe:</strong> AMPERA &nbsp;•&nbsp; <strong>Autor:</strong> Guilherme Lettmann &nbsp;•&nbsp; <strong>Regulamento:</strong> Formula SAE Rules 2027, Version 1.0</div>
+<main>
+
+<div class="indice"><div class="rot">Sumário</div><ol>
+<li><a href="#s1">Sobre este guia</a></li>
+<li><a href="#s2">Como o BMS funciona, em uma página</a></li>
+<li><a href="#s3">O que eu preciso para começar</a></li>
+<li><a href="#s4">Os três modos</a></li>
+<li><a href="#s5">Gravar e acompanhar pelo depurador</a></li>
+<li><a href="#s6">Configuração por arquivo (cfg_*.h)</a></li>
+<li><a href="#s7">Parâmetros alteráveis pela CAN</a></li>
+<li><a href="#s8">Falhas</a></li>
+<li><a href="#s9">Balanceamento</a></li>
+<li><a href="#s10">Sensor de corrente</a></li>
+<li><a href="#s11">Mapa CAN</a></li>
+<li><a href="#s12">Testes e demonstração</a></li>
+<li><a href="#s13">Resolução de problemas</a></li>
+<li><a href="#s14">Referências</a></li>
+</ol></div>
+
+<!-- ======================================================= 1 -->
+<h2 id="s1">1. Sobre este guia</h2>
+<p>Escrevi este guia para quem vai usar o BMS no dia a dia: gravar a placa, mudar um limite, testar uma falha ou mostrar o sistema para o juiz. Ele não explica <em>por que</em> o software foi construído assim (isso está no relatório de estrutura do software); aqui o foco é <strong>como usar</strong>.</p>
+<p>Três convenções valem para o guia todo:</p>
+<ul>
+<li><strong>Temperatura em décimos de grau (dC):</strong> no código e na CAN, <code>550</code> quer dizer 55,0 °C. Fiz assim para não usar ponto flutuante nos limites.</li>
+<li><strong>Tensão em mV, corrente em A</strong> nos limites, e em mA ou 0,1 A nas leituras.</li>
+<li><strong>Corrente positiva = descarga</strong> (saindo do pack). Carga é negativa.</li>
+</ul>
+<div class="nota"><div class="rot">Fontes</div>Os números que vêm de datasheet aparecem com a citação ao lado, no formato <span class="cit">[documento, página]</span>. Contas minhas estão marcadas como <em>cálculo próprio</em>. O resto são escolhas de projeto. Todos os valores das tabelas foram copiados do firmware 2.0.0; se alguém mudar um <code>cfg_*.h</code>, o arquivo vale mais que este PDF.</div>
+
+<!-- ======================================================= 2 -->
+<h2 id="s2">2. Como o BMS funciona, em uma página</h2>
+<p>O BMS tem duas partes. O <strong>master</strong> é uma NUCLEO-G491RE (STM32G491) com um TLE9015, que converte a UART do micro para o barramento isolado (iso UART). Os <strong>slaves</strong> são as placas de medição: cada CSC tem um TLE9012 que mede 7 grupos de células (canais 5 a 11) e 5 NTCs. No carro são 20 CSCs (5 slaves × 4 CSCs) ligadas em cadeia.</p>
+<p>A cada <strong>100 ms</strong> o firmware faz um ciclo:</p>
+<ol class="passos">
+<li>Manda todos os TLE9012 medirem ao mesmo tempo (broadcast) e lê as tensões de cada um numa leitura só (multiread).</li>
+<li>A cada 5 ciclos (500 ms), lê também as temperaturas.</li>
+<li>Lê os diagnósticos dos CIs (sobretensão, subtensão, fio aberto, erros internos).</li>
+<li>Passa tudo pelo gerenciador de falhas, que aplica o tempo de confirmação (debounce), a trava e a prioridade.</li>
+<li>Decide o balanceamento (quem descarrega e com quanto PWM).</li>
+<li>Atualiza a <strong>saída de falha</strong> (pino PB1), o LED e a CAN.</li>
+</ol>
+<p>Em paralelo, num laço rápido de 10 ms, ele lê o sensor de corrente (ADC com DMA) e atende a CAN.</p>
+<div class="decisao"><div class="peca">A regra mais importante</div><p>Qualquer falha grave (ação <strong>TRIP</strong>) coloca a saída de falha em <strong>nível alto</strong>, e ela <strong>fica travada</strong> até alguém mandar um reset com a condição já resolvida. Se o micro travar ou resetar, a linha também vai para falha (fail-safe pelo transistor da placa master e pelo watchdog).</p></div>
+
+<!-- ======================================================= 3 -->
+<h2 id="s3">3. O que eu preciso para começar</h2>
+<h3>Software</h3>
+<ul>
+<li>STM32CubeIDE (o projeto está em <code>firmware/bms_tle9012</code>). Compilei com o ARM GCC 13.3 que vem com ele; os três modos compilam sem nenhum aviso.</li>
+<li>Para mexer na CAN pelo PC: qualquer interface CAN de 500 kbit/s (PCAN, CANable, etc.).</li>
+</ul>
+<h3>Pinos da Nucleo</h3>
+<table><thead><tr><td>Pino</td><td>Função</td><td>Observação</td></tr></thead><tbody>
+<tr><td class="id">PB1</td><td>Saída de falha</td><td><strong>Alto = falha</strong>. Vai para a placa auxiliar do SDC.</td></tr>
+<tr><td class="id">PB0</td><td>nSleep do TLE9015</td><td>Fica em alto (acordado).</td></tr>
+<tr><td class="id">PC4 / PC5</td><td>USART1 → TLE9015</td><td>2 Mbit/s, iso UART.</td></tr>
+<tr><td class="id">PA0 (A0)</td><td>Sensor de corrente</td><td>Depois do divisor 10k/20k e do buffer.</td></tr>
+<tr><td class="id">PA11 / PA12</td><td>FDCAN1</td><td>Precisa de um transceptor CAN externo.</td></tr>
+<tr><td class="id">PA5 (LD2)</td><td>LED verde da Nucleo</td><td>Piscando = vivo e sem falha; aceso fixo = falha.</td></tr>
+<tr><td class="id">PC13 (B1)</td><td>Botão azul</td><td>Troca a falha injetada (seção 12).</td></tr>
+</tbody></table>
+
+<h3>Checklist do .ioc</h3>
+<p>Toda a configuração de periférico mora no <code>.ioc</code>. O código do BMS só usa os handles que o CubeMX gera, então dá para regenerar à vontade que nada do BMS é apagado. Se algo no .ioc estiver diferente do que está abaixo, o firmware acusa na inicialização (aparece no depurador).</p>
+<table><thead><tr><td>Periférico</td><td>Configuração</td></tr></thead><tbody>
+<tr><td class="id">PB1, PB0</td><td>GPIO_Output, nível inicial <strong>HIGH</strong> (o boot nunca passa por "OK")</td></tr>
+<tr><td class="id">USART1</td><td>2 Mbit/s, MSB first, DMA no RX e no TX</td></tr>
+<tr><td class="id">ADC1</td><td>IN1 (PA0), 1 rank, modo contínuo, oversampling ×16, DMA1 Ch3 circular</td></tr>
+<tr><td class="id">FDCAN1</td><td>500 kbit/s: Prescaler 17, SJW 4, Seg1 15, Seg2 4; Std Filters Nbr = 1; auto-retransmissão ligada</td></tr>
+<tr><td class="id">IWDG</td><td>Prescaler 32, Reload 500 (≈ 500 ms), Window 4095</td></tr>
+</tbody></table>
+<div class="nota"><div class="rot">Conta do CAN</div>O FDCAN roda com PCLK1 = 170 MHz. 170 MHz / 17 = 10 MHz → 1 + 15 + 4 = 20 quanta por bit → 500 kbit/s, com amostragem em (1 + 15)/20 = 80 %. <em>Cálculo próprio.</em></div>
+
+<!-- ======================================================= 4 -->
+<h2 id="s4">4. Os três modos</h2>
+<p>O modo é a <strong>primeira coisa que eu confiro antes de gravar</strong>. Ele fica em <code>Core/Inc/config/cfg_mode.h</code>; basta deixar uma linha descomentada:</p>
+<div class="arq">#define BMS_MODE BMS_MODE_BENCH_EVAL
+//#define BMS_MODE BMS_MODE_SIMULATION
+//#define BMS_MODE BMS_MODE_VEHICLE</div>
+<p>Também dá para passar <code>-DBMS_MODE=0</code>, <code>1</code> ou <code>2</code> nas opções do compilador e ter uma configuração de build por modo no CubeIDE.</p>
+<table><thead><tr><td></td><td>VEHICLE (0)</td><td>BENCH_EVAL (1)</td><td>SIMULATION (2)</td></tr></thead><tbody>
+<tr><td><strong>Para que serve</strong></td><td>O pack no carro</td><td>Placa de avaliação da Infineon na bancada</td><td>Só a Nucleo, sem nenhum TLE</td></tr>
+<tr><td><strong>CSCs na cadeia</strong></td><td>20</td><td>1</td><td>20 (simuladas)</td></tr>
+<tr><td><strong>Canais de célula</strong></td><td>5 a 11 (7 grupos)</td><td>0 a 11 (12 "células" no divisor)</td><td>5 a 11</td></tr>
+<tr><td><strong>NTCs</strong></td><td>TMP0 = placa, TMP1–4 = células</td><td>TMP0 = NTC da bancada</td><td>como VEHICLE</td></tr>
+<tr><td><strong>OV / UV</strong></td><td>4190 / 2550 mV</td><td>2000 / 500 mV</td><td>4190 / 2550 mV</td></tr>
+<tr><td><strong>Fio aberto</strong></td><td class="sim">ligado</td><td class="nao">desligado</td><td class="sim">ligado</td></tr>
+<tr><td><strong>Balanceamento</strong></td><td>ligado por padrão</td><td>desligado por padrão</td><td>ligado por padrão</td></tr>
+<tr><td><strong>Comandos de teste pela CAN</strong></td><td class="nao">bloqueados</td><td class="sim">aceitos</td><td class="sim">aceitos</td></tr>
+<tr><td><strong>Forçar saída / balanceamento</strong></td><td class="nao">fora do binário</td><td class="sim">disponível</td><td class="sim">disponível</td></tr>
+<tr><td><strong>CAN</strong></td><td>normal</td><td>normal</td><td>loopback interno (sem transceptor)</td></tr>
+</tbody></table>
+
+<h3>VEHICLE</h3>
+<p>É o firmware que vai para o carro. A cadeia tem 20 CSCs e os limites são os das células P28A com margem. Os testes que poderiam esconder uma falha real (forçar a saída em "OK", forçar balanceamento) nem são compilados. A injeção de falha pelo botão continua existindo, porque é ela que eu uso para mostrar o BMS abrindo o SDC na inspeção.</p>
+
+<h3>BENCH_EVAL</h3>
+<p>Uso com a placa de avaliação do TLE9012 da Infineon, que tem um divisor resistivo no lugar das células. Por isso os limites de tensão são baixos (2000/500 mV) e o teste de fio aberto fica desligado (o divisor dispara falso). Os jumpers X40–X44 da placa de avaliação colocam 5,1 kΩ em paralelo com o NTC; o firmware compensa isso com <code>CFG_TEMP_R_PARALLEL_OHM = 5197</code>.</p>
+
+<h3>SIMULATION</h3>
+<p>Não precisa de nada além da Nucleo. O transporte da iso UART é trocado por um modelo (<code>port_sim.c</code>) que responde como 20 TLE9012 de verdade: células em torno de 3700 mV com espalhamento de 40 mV, NTCs de 10 kΩ (25 °C), e as células que estão balanceando caem 2 mV/s. A injeção de falha atua dentro do modelo, então <strong>todas</strong> as falhas podem ser testadas, inclusive as que não dá para provocar no hardware. A CAN fica em loopback: os quadros saem e voltam dentro do próprio micro, sem transceptor.</p>
+<div class="aviso"><div class="rot">Atenção</div>O sensor de corrente é lido nos três modos. Se o pino A0 ficar solto, a leitura flutua e aparece a falha <code>CURRENT_SENSOR</code> (só aviso). Para desligar a leitura de vez, coloco <code>CFG_CURRENT_ENABLE 0u</code> em <code>cfg_current.h</code>.</div>
+
+<!-- ======================================================= 5 -->
+<h2 id="s5">5. Gravar e acompanhar pelo depurador</h2>
+<ol class="passos">
+<li>Escolho o modo em <code>cfg_mode.h</code>.</li>
+<li>Compilo (Ctrl+B) e gravo em Debug (F11). Se aparecer <code>#error</code> ou <code>_Static_assert</code>, é configuração incoerente (seção 13): o firmware não deixa compilar um BMS com limite invertido, por exemplo.</li>
+<li>Na aba <strong>Live Expressions</strong>, adiciono só <code>bms</code>. Tudo o que o BMS sabe está dentro dessa variável.</li>
+</ol>
+<h3>O que olhar dentro de bms</h3>
+<table><thead><tr><td>Campo</td><td>O que mostra</td></tr></thead><tbody>
+<tr><td class="id">sys.ready</td><td>1 depois do primeiro ciclo completo e válido. Antes disso as falhas não travam.</td></tr>
+<tr><td class="id">sys.cycle_us / cycle_us_max</td><td>Quanto o ciclo de 100 ms está levando de fato (em µs).</td></tr>
+<tr><td class="id">sys.params_from_flash</td><td>1 = parâmetros vieram da flash; 0 = usando os defaults.</td></tr>
+<tr><td class="id">chain.ready</td><td>1 = cadeia endereçada, configurada e respondendo.</td></tr>
+<tr><td class="id">chain.init_fail_step</td><td>Em que passo a subida da cadeia parou (tabela na seção 13).</td></tr>
+<tr><td class="id">chain.node_ok[i]</td><td>A última conversa com a CSC i deu certo.</td></tr>
+<tr><td class="id">meas.mv[nó][célula]</td><td>Tensão de cada célula, em mV.</td></tr>
+<tr><td class="id">meas.min_mv / max_mv / delta_mv</td><td>Mínima, máxima e diferença entre elas.</td></tr>
+<tr><td class="id">meas.pack_mv</td><td>Soma de todas as células.</td></tr>
+<tr><td class="id">temp.dc[nó][canal]</td><td>Temperatura de cada NTC, em décimos de grau.</td></tr>
+<tr><td class="id">cur.ma</td><td>Corrente do pack filtrada, em mA (+ = descarga).</td></tr>
+<tr><td class="id">cur.zeroed</td><td>1 = o zero do sensor foi medido no boot.</td></tr>
+<tr><td class="id">cur.charge_mah</td><td>Carga contada desde o boot (não é SOC).</td></tr>
+<tr><td class="id">fault.top_name / top_text</td><td><strong>A falha principal em texto</strong>, por exemplo <code>CELL_OV</code> / "Sobretensao de celula".</td></tr>
+<tr><td class="id">fault.active_list</td><td>Todas as falhas ativas em texto, separadas por vírgula ("Nenhuma" se não houver).</td></tr>
+<tr><td class="id">fault.top_node / top_index</td><td>Em que CSC e em que célula/canal ela aconteceu.</td></tr>
+<tr><td class="id">out.line_fault</td><td>1 = saída de falha em alto agora.</td></tr>
+<tr><td class="id">out.cause_name / cause_text</td><td>Qual falha travou a saída.</td></tr>
+<tr><td class="id">out.reset_refused</td><td>Quantas vezes um reset foi ignorado porque a condição ainda estava presente.</td></tr>
+<tr><td class="id">bal.block</td><td>Por que o balanceamento está bloqueado (seção 9).</td></tr>
+<tr><td class="id">test.inject_name</td><td>A falha que está sendo injetada agora, em texto.</td></tr>
+</tbody></table>
+<p>Os campos de <strong>comando</strong> (marcados como CMD no código) fazem o firmware agir quando eu escrevo neles pelo depurador:</p>
+<table><thead><tr><td>Escrevo em</td><td>Valor</td><td>Efeito</td></tr></thead><tbody>
+<tr><td class="id">fault.reset_request</td><td class="num">1</td><td>Reset das falhas travadas e da saída.</td></tr>
+<tr><td class="id">test.inject_req</td><td class="num">0–8</td><td>Injeta uma falha (seção 12).</td></tr>
+<tr><td class="id">test.inject_node</td><td class="num">0–19</td><td>CSC alvo da injeção (0 = a mais perto do master).</td></tr>
+<tr><td class="id">bal.enable</td><td class="num">0 / 1</td><td>Liga ou desliga o balanceamento na hora.</td></tr>
+<tr><td class="id">cur.zero_request</td><td class="num">1</td><td>Mede o zero do sensor agora (só com corrente zero!).</td></tr>
+<tr><td class="id">test.force_out</td><td class="num">0 / 1 / 2</td><td>0 = automático, 1 = força falha, 2 = força OK (fora do VEHICLE).</td></tr>
+<tr><td class="id">test.force_bal_node / force_bal_mask</td><td>nó / máscara</td><td>Balanceia à mão os canais da máscara naquele nó; 0xFF sai.</td></tr>
+<tr><td class="id">test.force_csc_led</td><td class="num">1</td><td>Acende o LED de todas as CSCs (para achar placa na cadeia).</td></tr>
+</tbody></table>
+<h3>LED e saída de falha</h3>
+<table><thead><tr><td>LED verde (LD2)</td><td>PB1</td><td>Significa</td></tr></thead><tbody>
+<tr><td>Piscando (250 ms)</td><td>Baixo</td><td>Vivo e sem falha.</td></tr>
+<tr><td>Aceso fixo</td><td>Alto</td><td>Falha (ou saída travada esperando reset).</td></tr>
+<tr><td>Parado sem piscar e sem resposta</td><td>—</td><td>Firmware travado; o watchdog reinicia em ~500 ms e a falha <code>MCU_RESET</code> aparece depois.</td></tr>
+</tbody></table>
+
+<!-- ======================================================= 6 -->
+<h2 id="s6" class="quebra">6. Configuração por arquivo (cfg_*.h)</h2>
+<p>Tudo o que dá para ajustar está em <code>Core/Inc/config/</code>, um arquivo por assunto, e nenhum número mágico fica espalhado no código. Quando eu mudo algo aqui, preciso recompilar e gravar. Os valores marcados com ★ também são <strong>parâmetros</strong>: o que está no arquivo é só o default, e dá para mudar pela CAN sem regravar (seção 7).</p>
+<table><thead><tr><td>Arquivo</td><td>Assunto</td></tr></thead><tbody>
+<tr><td class="id">cfg_mode.h</td><td>Modo e versão do firmware</td></tr>
+<tr><td class="id">cfg_board.h</td><td>Pinos usados em tempo de execução e checklist do .ioc</td></tr>
+<tr><td class="id">cfg_timing.h</td><td>Ciclo, tempos máximos, watchdog</td></tr>
+<tr><td class="id">cfg_chain.h</td><td>Quantas CSCs, quais canais, broadcast/multiread</td></tr>
+<tr><td class="id">cfg_cell.h</td><td>Limites de tensão das células</td></tr>
+<tr><td class="id">cfg_temp.h</td><td>NTCs e limites de temperatura</td></tr>
+<tr><td class="id">cfg_balance.h</td><td>Balanceamento</td></tr>
+<tr><td class="id">cfg_current.h</td><td>Sensor de corrente</td></tr>
+<tr><td class="id">cfg_fault.h</td><td>Tabela de falhas</td></tr>
+<tr><td class="id">cfg_can.h</td><td>IDs, períodos e comandos CAN</td></tr>
+<tr><td class="id">cfg_params.h</td><td>Tabela de parâmetros na flash</td></tr>
+<tr><td class="id">cfg_test.h</td><td>Injeção de falha, forçamento e modelo de simulação</td></tr>
+</tbody></table>
+
+<h3>cfg_timing.h — tempos</h3>
+<table><thead><tr><td>Macro</td><td class="num">Valor</td><td>O que quer dizer</td></tr></thead><tbody>
+<tr><td class="id">CFG_CYCLE_MS</td><td class="num">100</td><td>Período do ciclo principal (medir, proteger, balancear).</td></tr>
+<tr><td class="id">CFG_TEMP_EVERY_N_CYCLES</td><td class="num">5</td><td>Lê temperatura a cada 5 ciclos (500 ms).</td></tr>
+<tr><td class="id">CFG_MEAS_MAX_AGE_MS</td><td class="num">300</td><td>Tensão mais velha que isso gera <code>DATA_STALE</code>.</td></tr>
+<tr><td class="id">CFG_TEMP_MAX_AGE_MS</td><td class="num">2000</td><td>Temperatura mais velha que isso é considerada inválida.</td></tr>
+<tr><td class="id">CFG_CHAIN_MAX_CONSEC_FAIL</td><td class="num">3</td><td>Erros seguidos de comunicação até declarar <code>COMM_LOSS</code>.</td></tr>
+<tr><td class="id">CFG_CHAIN_RETRY_MS</td><td class="num">500</td><td>Intervalo entre tentativas de subir a cadeia.</td></tr>
+<tr><td class="id">CFG_CHAIN_SETTLE_MS</td><td class="num">500</td><td>Espera depois de acordar a cadeia.</td></tr>
+<tr><td class="id">CFG_CONV_MAX_POLLS</td><td class="num">100</td><td>Quantas vezes pergunta se a conversão acabou antes de desistir.</td></tr>
+<tr><td class="id">CFG_IWDG_TIMEOUT_MS</td><td class="num">500</td><td>Só documentação: o valor real vem do .ioc (Reload 500).</td></tr>
+<tr><td class="id">CFG_LED_BLINK_MS</td><td class="num">250</td><td>Pisca do LED de vida.</td></tr>
+<tr><td class="id">CFG_CSC_LED_BLINK_MS</td><td class="num">500</td><td>Pisca dos LEDs das CSCs.</td></tr>
+</tbody></table>
+
+<h3>cfg_chain.h — a cadeia</h3>
+<table><thead><tr><td>Macro</td><td class="num">Carro / bancada</td><td>O que quer dizer</td></tr></thead><tbody>
+<tr><td class="id">CFG_CHAIN_NODES</td><td class="num">20 / 1</td><td>Quantos TLE9012 há na cadeia (máx. 38 <span class="cit">[TLE9012 DS, p. 1]</span>).</td></tr>
+<tr><td class="id">CFG_CELL_CHANNEL_MASK</td><td class="num">0x0FE0 / 0x0FFF</td><td>Quais canais têm célula. 0x0FE0 = canais 5 a 11.</td></tr>
+<tr><td class="id">CFG_TEMP_CHANNELS</td><td class="num">5 / 1</td><td>Quantos NTCs são lidos por CSC.</td></tr>
+<tr><td class="id">CFG_CSC_PER_SLAVE</td><td class="num">4</td><td>Só para mostrar "slave x, CSC y".</td></tr>
+<tr><td class="id">CFG_NODE_ID_BASE</td><td class="num">1</td><td>Endereço da primeira CSC.</td></tr>
+<tr><td class="id">CFG_CHAIN_USE_BROADCAST</td><td class="num">1</td><td>Manda todas medirem com um quadro só.</td></tr>
+<tr><td class="id">CFG_MEAS_USE_MULTIREAD</td><td class="num">1</td><td>Lê todas as tensões de um nó numa leitura só.</td></tr>
+<tr><td class="id">CFG_OPEN_LOAD_ENABLE</td><td class="num">1 / 0</td><td>Teste de fio aberto (desligado na placa de avaliação).</td></tr>
+<tr><td class="id">CFG_FAULT_MASK_EMM</td><td class="num">0xFFC0</td><td>Quais erros o TLE9012 propaga pela cadeia.</td></tr>
+<tr><td class="id">CFG_CSC_LED_ENABLE</td><td class="num">1 / 0</td><td>LED de vida em cada CSC.</td></tr>
+</tbody></table>
+
+<h3>cfg_cell.h — tensão das células</h3>
+<table><thead><tr><td>Macro</td><td class="num">Carro / bancada</td><td>O que quer dizer</td></tr></thead><tbody>
+<tr><td class="id">CFG_CELL_OV_MV ★</td><td class="num">4190 / 2000</td><td>Sobretensão. A P28A carrega até 4,2 V <span class="cit">[P28A, p. 1]</span>; deixei 10 mV de margem.</td></tr>
+<tr><td class="id">CFG_CELL_UV_MV ★</td><td class="num">2550 / 500</td><td>Subtensão. O corte da P28A é 2,5 V <span class="cit">[P28A, p. 1]</span>; deixei 50 mV de margem.</td></tr>
+<tr><td class="id">CFG_CELL_HYST_MV ★</td><td class="num">200</td><td>Histerese: depois de OV, a célula precisa cair 200 mV abaixo do limite para a condição sumir (em UV, subir 200 mV).</td></tr>
+<tr><td class="id">CFG_OL_MIN_MV / MAX ★</td><td class="num">60 / 220</td><td>Janela do teste de fio aberto; fora dela = fio rompido. <em>Ainda vou ajustar em bancada com o pack real.</em></td></tr>
+<tr><td class="id">CFG_CELL_DELTA_WARN_MV ★</td><td class="num">100</td><td>Diferença máx − mín acima disso gera o aviso <code>CELL_DELTA</code>.</td></tr>
+<tr><td class="id">CFG_CELL_PLAUSIBLE_MIN/MAX</td><td class="num">100 / 4900</td><td>Leitura fora disso é tratada como medida inválida, não como célula.</td></tr>
+</tbody></table>
+
+<h3>cfg_temp.h — temperatura</h3>
+<p>Cada canal de NTC tem um tipo, porque cada sensor tem uma curva diferente:</p>
+<table><thead><tr><td>Tipo</td><td>Sensor</td><td class="num">R25 / Beta</td></tr></thead><tbody>
+<tr><td class="id">NTC_TYPE_CELL</td><td>Eaton NRNE, colado nas células</td><td class="num">10 kΩ / 3950</td></tr>
+<tr><td class="id">NTC_TYPE_BOARD</td><td>Bourns BTN06G, no meio dos resistores de balanceamento</td><td class="num">10 kΩ / 3380</td></tr>
+<tr><td class="id">NTC_TYPE_BENCH</td><td>NTC MF52 da bancada (beta assumido)</td><td class="num">10 kΩ / 3950</td></tr>
+<tr><td class="id">NTC_TYPE_NONE</td><td>Canal sem sensor (ignorado)</td><td class="num">—</td></tr>
+</tbody></table>
+<table><thead><tr><td>Macro</td><td class="num">Valor</td><td>O que quer dizer</td></tr></thead><tbody>
+<tr><td class="id">CFG_TEMP_CH_TYPES</td><td class="num">{BOARD, CELL×4}</td><td>Tipo de cada canal TMP0…TMP4. Na bancada: {BENCH, NONE…}.</td></tr>
+<tr><td class="id">CFG_TEMP_BOARD_CH</td><td class="num">0</td><td>Qual canal é o NTC de placa (0xFF = nenhum, como na bancada).</td></tr>
+<tr><td class="id">CFG_TEMP_R_SERIES_OHM</td><td class="num">100</td><td>Resistor em série com o NTC na placa.</td></tr>
+<tr><td class="id">CFG_TEMP_R_PARALLEL_OHM</td><td class="num">0 / 5197</td><td>Resistor em paralelo (só na placa de avaliação).</td></tr>
+<tr><td class="id">CFG_TEMP_I_NTC</td><td class="num">0</td><td>Fonte de corrente do NTC no TLE9012 (0 a 3).</td></tr>
+<tr><td class="id">CFG_CELL_OT_DC ★</td><td class="num">550</td><td>Sobretemperatura de célula: 55,0 °C.</td></tr>
+<tr><td class="id">CFG_CELL_OT_CLEAR_DC ★</td><td class="num">500</td><td>Só volta abaixo de 50,0 °C.</td></tr>
+<tr><td class="id">CFG_CELL_UT_ENABLE ★</td><td class="num">0</td><td>Subtemperatura desligada por padrão.</td></tr>
+<tr><td class="id">CFG_CELL_UT_DC / CLEAR ★</td><td class="num">0 / 50</td><td>Se ligada: dispara abaixo de 0 °C e volta acima de 5 °C.</td></tr>
+<tr><td class="id">CFG_BOARD_DERATE_START / STOP ★</td><td class="num">750 / 900</td><td>Entre 75 e 90 °C na placa, o PWM do balanceamento vai caindo.</td></tr>
+<tr><td class="id">CFG_BOARD_CUT_DC ★</td><td class="num">900</td><td>A 90 °C o balanceamento daquela CSC é cortado.</td></tr>
+<tr><td class="id">CFG_BOARD_RESUME_DC ★</td><td class="num">850</td><td>Volta a balancear abaixo de 85 °C.</td></tr>
+<tr><td class="id">CFG_HW_OT_ENABLE / DC</td><td class="num">1 / 900</td><td>Limite de sobretemperatura dentro do próprio TLE9012, como reserva do firmware. Na bancada: 60 °C.</td></tr>
+<tr><td class="id">CFG_TEMP_PLAUSIBLE_MIN/MAX</td><td class="num">−400 / 1250</td><td>Fora de −40…125 °C o NTC é considerado aberto ou em curto.</td></tr>
+</tbody></table>
+
+<h3>cfg_balance.h — balanceamento</h3>
+<table><thead><tr><td>Macro</td><td class="num">Carro / bancada</td><td>O que quer dizer</td></tr></thead><tbody>
+<tr><td class="id">CFG_BAL_ENABLE_DEFAULT ★</td><td class="num">1 / 0</td><td>Balanceamento ligado ao ligar.</td></tr>
+<tr><td class="id">CFG_BAL_R_MOHM</td><td class="num">9000</td><td>Resistência de balanceamento (9 Ω), usada para estimar a potência.</td></tr>
+<tr><td class="id">CFG_BAL_START_MV ★</td><td class="num">20</td><td>Começa a descarregar uma célula 20 mV acima da mínima.</td></tr>
+<tr><td class="id">CFG_BAL_STOP_MV ★</td><td class="num">5</td><td>Para quando ela chega a 5 mV da mínima.</td></tr>
+<tr><td class="id">CFG_BAL_MIN_CELL_MV ★</td><td class="num">3300 / 800</td><td>Não balanceia se a célula mínima estiver abaixo disso.</td></tr>
+<tr><td class="id">CFG_BAL_BUDGET_MW_PER_CSC ★</td><td class="num">1500</td><td>Potência máxima dissipada por CSC (1,5 W).</td></tr>
+<tr><td class="id">CFG_BAL_MAX_GROUPS_PER_CSC ★</td><td class="num">7</td><td>Quantos grupos podem descarregar juntos numa CSC.</td></tr>
+<tr><td class="id">CFG_BAL_NO_ADJACENT</td><td class="num">0</td><td>1 = nunca liga dois canais vizinhos.</td></tr>
+<tr><td class="id">CFG_BAL_REQUIRE_BOARD_NTC</td><td class="num">1 / 0</td><td>Sem NTC de placa válido, não balanceia.</td></tr>
+<tr><td class="id">CFG_BAL_PWM_STEPS / MIN_STEP</td><td class="num">8 / 1</td><td>PWM em 8 degraus de 12,5 %; nunca abaixo de 1 degrau.</td></tr>
+</tbody></table>
+
+<h3>cfg_current.h — sensor de corrente</h3>
+<table><thead><tr><td>Macro</td><td class="num">Valor</td><td>O que quer dizer</td></tr></thead><tbody>
+<tr><td class="id">CFG_CURRENT_ENABLE</td><td class="num">1</td><td>0 desliga a leitura, as falhas de corrente e o quadro 0x605.</td></tr>
+<tr><td class="id">CFG_CURRENT_SENS_UV_PER_A</td><td class="num">5333</td><td>Sensibilidade: 5,333 mV/A <span class="cit">[HO, p. 7]</span>.</td></tr>
+<tr><td class="id">CFG_CURRENT_UREF_UV</td><td class="num">2 500 000</td><td>Saída com corrente zero: 2,5 V <span class="cit">[HO, p. 7]</span>.</td></tr>
+<tr><td class="id">CFG_CURRENT_RANGE_A</td><td class="num">375</td><td>Faixa de medida ±375 A <span class="cit">[HO, p. 7]</span>.</td></tr>
+<tr><td class="id">CFG_CURRENT_SIGN</td><td class="num">+1</td><td>−1 se o sensor estiver montado ao contrário da seta.</td></tr>
+<tr><td class="id">CFG_CURRENT_VALID_MIN/MAX_MV</td><td class="num">400 / 4600</td><td>Saída do sensor fora disso = leitura inválida (cabo solto, sensor sem alimentação).</td></tr>
+<tr><td class="id">CFG_CURRENT_VDDA_MV</td><td class="num">3300</td><td>Referência do ADC. Se eu medir o 3V3 da placa com multímetro e colocar aqui, o ganho fica mais exato.</td></tr>
+<tr><td class="id">CFG_CURRENT_DIV_R_TOP/BOTTOM</td><td class="num">10 k / 20 k</td><td>Divisor que traz 0,5–4,5 V para 0,33–3,0 V.</td></tr>
+<tr><td class="id">CFG_CURRENT_PERIOD_MS</td><td class="num">10</td><td>Leitura a cada 10 ms.</td></tr>
+<tr><td class="id">CFG_CURRENT_FILTER_SHIFT</td><td class="num">3</td><td>Filtro com constante de tempo de ~80 ms.</td></tr>
+<tr><td class="id">CFG_CURRENT_ZERO_SAMPLES</td><td class="num">64</td><td>Amostras usadas para medir o zero no boot.</td></tr>
+<tr><td class="id">CFG_CURRENT_ZERO_WINDOW_UV</td><td class="num">40 000</td><td>Se o zero medido sair de ±40 mV do nominal, fico com o nominal.</td></tr>
+<tr><td class="id">CFG_CURRENT_DIS_MAX_A ★</td><td class="num">105</td><td>Limite de descarga: 35 A por célula <span class="cit">[P28A, p. 1]</span> × 3 em paralelo.</td></tr>
+<tr><td class="id">CFG_CURRENT_CHG_MAX_A ★</td><td class="num">25</td><td>Limite de carga: 8,4 A por célula <span class="cit">[P28A, p. 1]</span> × 3 ≈ 25 A.</td></tr>
+</tbody></table>
+
+<h3>cfg_test.h — testes</h3>
+<table><thead><tr><td>Macro</td><td class="num">Valor</td><td>O que quer dizer</td></tr></thead><tbody>
+<tr><td class="id">CFG_TEST_INJECT_ENABLE</td><td class="num">1</td><td>Injeção de falha compilada (todos os modos).</td></tr>
+<tr><td class="id">CFG_TEST_INJECT_MARGIN_MV / DC</td><td class="num">200 / 50</td><td>Quanto a injeção move o limite além da leitura atual (200 mV, 5 °C).</td></tr>
+<tr><td class="id">CFG_TEST_FORCE_ENABLE</td><td class="num">0 no carro</td><td>Forçar saída e balanceamento.</td></tr>
+<tr><td class="id">CFG_TEST_ALLOW_UNSAFE_FORCE</td><td class="num">0</td><td>Com 0, "forçar OK" não apaga uma falha TRIP ativa, e o balanceamento forçado para se houver TRIP. <strong>Não mudar.</strong></td></tr>
+<tr><td class="id">CFG_SIM_CELL_MV / SPREAD</td><td class="num">3700 / 40</td><td>Tensão e espalhamento das células simuladas.</td></tr>
+<tr><td class="id">CFG_SIM_BAL_DROP_MV_PER_S</td><td class="num">2</td><td>Quanto cai uma célula simulada que está balanceando.</td></tr>
+<tr><td class="id">CFG_SIM_NTC_OHM</td><td class="num">10 000</td><td>NTC simulado (25 °C).</td></tr>
+</tbody></table>
+
+<div class="regra"><div class="rot">O compilador me protege</div>Em <code>bms_config.h</code> há verificações que impedem compilar uma configuração sem sentido: UV acima de OV, histerese maior que a faixa, retorno de OT acima do disparo, STOP de balanceamento acima de START, mais de 38 CSCs, limite de corrente acima da faixa do sensor, ou um macro <code>CFG_*_ENABLE</code> esquecido sem definir. A mensagem do erro diz o que está errado.</div>
+
+<!-- ======================================================= 7 -->
+<h2 id="s7">7. Parâmetros alteráveis pela CAN</h2>
+<p>Os limites mais usados são <strong>parâmetros</strong>: dá para mudar pela CAN com o BMS ligado, sem regravar. Eles ficam guardados na flash em duas cópias (A e B) com CRC; se as duas estiverem ruins, o BMS usa os defaults dos <code>cfg_*.h</code> e mostra o aviso <code>PARAMS_DEFAULT</code>.</p>
+<table><thead><tr><td>ID</td><td>Nome</td><td>Unid.</td><td class="num">Faixa aceita</td><td>O que é</td></tr></thead><tbody>
+<tr><td class="id">0x01</td><td>cell_ov_mv</td><td>mV</td><td class="num">1000…4500</td><td>Sobretensão de célula</td></tr>
+<tr><td class="id">0x02</td><td>cell_uv_mv</td><td>mV</td><td class="num">0…4000</td><td>Subtensão de célula</td></tr>
+<tr><td class="id">0x03</td><td>cell_hyst_mv</td><td>mV</td><td class="num">10…500</td><td>Histerese de OV/UV</td></tr>
+<tr><td class="id">0x04</td><td>ol_min_mv</td><td>mV</td><td class="num">0…1260</td><td>Fio aberto: limite inferior</td></tr>
+<tr><td class="id">0x05</td><td>ol_max_mv</td><td>mV</td><td class="num">0…1260</td><td>Fio aberto: limite superior</td></tr>
+<tr><td class="id">0x06</td><td>delta_warn_mv</td><td>mV</td><td class="num">10…2000</td><td>Aviso de desbalanceamento</td></tr>
+<tr><td class="id">0x10</td><td>cell_ot_dc</td><td>dC</td><td class="num">200…800</td><td>Sobretemperatura de célula</td></tr>
+<tr><td class="id">0x11</td><td>cell_ot_clear_dc</td><td>dC</td><td class="num">150…790</td><td>Retorno da sobretemperatura</td></tr>
+<tr><td class="id">0x12</td><td>cell_ut_enable</td><td>0/1</td><td class="num">0…1</td><td>Liga a subtemperatura</td></tr>
+<tr><td class="id">0x13</td><td>cell_ut_dc</td><td>dC</td><td class="num">−400…200</td><td>Subtemperatura de célula</td></tr>
+<tr><td class="id">0x14</td><td>cell_ut_clear_dc</td><td>dC</td><td class="num">−390…250</td><td>Retorno da subtemperatura</td></tr>
+<tr><td class="id">0x18</td><td>board_derate_start_dc</td><td>dC</td><td class="num">300…1200</td><td>Placa: começa a reduzir o PWM</td></tr>
+<tr><td class="id">0x19</td><td>board_derate_stop_dc</td><td>dC</td><td class="num">300…1200</td><td>Placa: PWM no mínimo</td></tr>
+<tr><td class="id">0x1A</td><td>board_cut_dc</td><td>dC</td><td class="num">300…1250</td><td>Placa: corta o balanceamento</td></tr>
+<tr><td class="id">0x1B</td><td>board_resume_dc</td><td>dC</td><td class="num">300…1200</td><td>Placa: volta a balancear</td></tr>
+<tr><td class="id">0x20</td><td>bal_enable</td><td>0/1</td><td class="num">0…1</td><td>Balanceamento ligado ao ligar</td></tr>
+<tr><td class="id">0x21</td><td>bal_start_mv</td><td>mV</td><td class="num">2…500</td><td>Começa a balancear acima da mínima</td></tr>
+<tr><td class="id">0x22</td><td>bal_stop_mv</td><td>mV</td><td class="num">1…400</td><td>Para de balancear</td></tr>
+<tr><td class="id">0x23</td><td>bal_min_cell_mv</td><td>mV</td><td class="num">0…4200</td><td>Mínima para permitir balancear</td></tr>
+<tr><td class="id">0x24</td><td>bal_budget_mw</td><td>mW</td><td class="num">0…15000</td><td>Potência máxima por CSC</td></tr>
+<tr><td class="id">0x25</td><td>bal_max_groups</td><td>—</td><td class="num">0…12</td><td>Grupos simultâneos por CSC</td></tr>
+<tr><td class="id">0x30</td><td>cur_dis_max_a</td><td>A</td><td class="num">1…375</td><td>Sobrecorrente de descarga</td></tr>
+<tr><td class="id">0x31</td><td>cur_chg_max_a</td><td>A</td><td class="num">1…375</td><td>Sobrecorrente de carga</td></tr>
+</tbody></table>
+<p>Além da faixa de cada um, o BMS recusa um conjunto incoerente: UV ≥ OV, retorno de OT ≥ disparo, retorno de UT ≤ disparo, religar a placa ≥ corte, início do derating &gt; fim, ou STOP ≥ START do balanceamento. Por isso às vezes preciso mudar dois parâmetros na ordem certa (por exemplo, subir o OV antes de subir o UV).</p>
+
+<h3>Como mudar um parâmetro, passo a passo</h3>
+<p>Todos os comandos vão no ID <strong>0x6F0</strong> e a resposta volta no <strong>0x6F1</strong>. Números com mais de um byte são <strong>little-endian</strong> (byte menos significativo primeiro).</p>
+<ol class="passos">
+<li><strong>Mudar (vale na hora, mas só na RAM):</strong> <code>04 &lt;id&gt; &lt;valor int32 LE&gt;</code>.<br>Exemplo: OV = 4150 mV (0x1036) → <code>04 01 36 10 00 00</code>.</li>
+<li><strong>Conferir:</strong> <code>09 &lt;id&gt;</code>. O ACK volta <code>09 00 &lt;id&gt; &lt;valor int32 LE&gt;</code>.<br>Exemplo: <code>09 01</code> → <code>09 00 01 36 10 00 00</code>.</li>
+<li><strong>Gravar na flash:</strong> <code>05</code>. Só depois disso o valor sobrevive a um desligamento.</li>
+<li><strong>Voltar aos defaults:</strong> <code>06</code>. Isso não grava; para gravar os defaults, mando <code>05</code> em seguida.</li>
+</ol>
+<div class="nota"><div class="rot">Valor negativo</div>Para subtemperatura de −10,0 °C (−100 dC), o int32 é 0xFFFFFF9C → <code>04 13 9C FF FF FF</code>.</div>
+<div class="nota"><div class="rot">Gravar é seguro</div>A gravação vai sempre na cópia que <em>não</em> está em uso. Se faltar energia no meio, a cópia anterior continua lá e o BMS sobe com ela.</div>
+
+<!-- ======================================================= 8 -->
+<h2 id="s8">8. Falhas</h2>
+<p>Todas as falhas estão numa tabela só, em <code>cfg_fault.h</code>. Cada linha diz:</p>
+<ul>
+<li><strong>Confirma (ms):</strong> quanto tempo a condição precisa ficar presente para virar falha. 0 = no primeiro ciclo.</li>
+<li><strong>Limpa (ms):</strong> quanto tempo a condição precisa ficar ausente para a falha sair (se não for travada).</li>
+<li><strong>Trava:</strong> se sim, a falha só sai com reset, e o reset só é aceito com a condição já ausente.</li>
+<li><strong>Ação:</strong> <span class="nao">TRIP</span> = saída de falha em alto e balanceamento desligado; <span class="talvez">BAL_OFF</span> = só desliga o balanceamento; <span class="sim">WARN</span> = só avisa (CAN e depurador).</li>
+</ul>
+<p>A ordem da tabela é a <strong>prioridade</strong>: quando há mais de uma falha, a de cima é a que aparece em <code>top_name</code> e no quadro de status.</p>
+<table><thead><tr><td class="num">#</td><td>Nome</td><td>Significa</td><td class="num">Confirma</td><td class="num">Limpa</td><td>Trava</td><td>Ação</td></tr></thead><tbody>
+<tr><td class="num">0</td><td class="id">COMM_LOSS</td><td>Perda de comunicação com a cadeia</td><td class="num">0</td><td class="num">0</td><td>sim</td><td class="nao">TRIP</td></tr>
+<tr><td class="num">1</td><td class="id">DATA_STALE</td><td>Medição velha ou ausente</td><td class="num">0</td><td class="num">0</td><td>sim</td><td class="nao">TRIP</td></tr>
+<tr><td class="num">2</td><td class="id">CHAIN_CONFIG</td><td>Configuração relida do TLE9012 não confere</td><td class="num">0</td><td class="num">0</td><td>sim</td><td class="nao">TRIP</td></tr>
+<tr><td class="num">3</td><td class="id">CELL_OV</td><td>Sobretensão de célula</td><td class="num">0</td><td class="num">0</td><td>sim</td><td class="nao">TRIP</td></tr>
+<tr><td class="num">4</td><td class="id">CELL_UV</td><td>Subtensão de célula</td><td class="num">0</td><td class="num">0</td><td>sim</td><td class="nao">TRIP</td></tr>
+<tr><td class="num">5</td><td class="id">PACK_OVERCURRENT</td><td>Corrente do pack acima do limite</td><td class="num">500</td><td class="num">0</td><td>sim</td><td class="nao">TRIP</td></tr>
+<tr><td class="num">6</td><td class="id">CELL_OT</td><td>Sobretemperatura de célula</td><td class="num">0</td><td class="num">0</td><td>sim</td><td class="nao">TRIP</td></tr>
+<tr><td class="num">7</td><td class="id">TEMP_HW_OT</td><td>Sobretemperatura detectada pelo próprio CI</td><td class="num">0</td><td class="num">0</td><td>sim</td><td class="nao">TRIP</td></tr>
+<tr><td class="num">8</td><td class="id">OPEN_WIRE</td><td>Fio de célula aberto (fusível)</td><td class="num">200</td><td class="num">0</td><td>sim</td><td class="nao">TRIP</td></tr>
+<tr><td class="num">9</td><td class="id">TEMP_SENSOR</td><td>NTC de célula aberto, em curto ou sem leitura</td><td class="num">1000</td><td class="num">0</td><td>sim</td><td class="nao">TRIP</td></tr>
+<tr><td class="num">10</td><td class="id">CELL_UT</td><td>Subtemperatura de célula</td><td class="num">0</td><td class="num">0</td><td>sim</td><td class="nao">TRIP</td></tr>
+<tr><td class="num">11</td><td class="id">IC_INT_OT</td><td>Sobretemperatura interna do TLE9012</td><td class="num">0</td><td class="num">0</td><td>sim</td><td class="nao">TRIP</td></tr>
+<tr><td class="num">12</td><td class="id">IC_ADC</td><td>Erro de ADC do TLE9012</td><td class="num">0</td><td class="num">0</td><td>sim</td><td class="nao">TRIP</td></tr>
+<tr><td class="num">13</td><td class="id">IC_INTERNAL</td><td>Erro interno do TLE9012</td><td class="num">0</td><td class="num">0</td><td>sim</td><td class="nao">TRIP</td></tr>
+<tr><td class="num">14</td><td class="id">IC_REG_CRC</td><td>Erro de CRC de registrador do TLE9012</td><td class="num">0</td><td class="num">0</td><td>sim</td><td class="nao">TRIP</td></tr>
+<tr><td class="num">15</td><td class="id">BOARD_OT</td><td>Placa quente: balanceamento cortado</td><td class="num">0</td><td class="num">5000</td><td>não</td><td class="talvez">BAL_OFF</td></tr>
+<tr><td class="num">16</td><td class="id">BOARD_NTC</td><td>NTC de placa sem leitura válida</td><td class="num">1000</td><td class="num">0</td><td>não</td><td class="talvez">BAL_OFF</td></tr>
+<tr><td class="num">17</td><td class="id">BAL_OVERCURRENT</td><td>Sobrecorrente de balanceamento (detectada pelo CI)</td><td class="num">0</td><td class="num">0</td><td>sim</td><td class="talvez">BAL_OFF</td></tr>
+<tr><td class="num">18</td><td class="id">BAL_UNDERCURRENT</td><td>Subcorrente de balanceamento (detectada pelo CI)</td><td class="num">0</td><td class="num">0</td><td>não</td><td class="sim">WARN</td></tr>
+<tr><td class="num">19</td><td class="id">CELL_DELTA</td><td>Desbalanceamento acima do aviso</td><td class="num">5000</td><td class="num">5000</td><td>não</td><td class="sim">WARN</td></tr>
+<tr><td class="num">20</td><td class="id">IC_PS_SLEEP</td><td>PS_ERR_SLEEP do TLE9012</td><td class="num">0</td><td class="num">0</td><td>não</td><td class="sim">WARN</td></tr>
+<tr><td class="num">21</td><td class="id">CURRENT_SENSOR</td><td>Sensor de corrente fora da faixa ou sem zero</td><td class="num">500</td><td class="num">1000</td><td>não</td><td class="sim">WARN</td></tr>
+<tr><td class="num">22</td><td class="id">PARAMS_DEFAULT</td><td>Parâmetros da flash inválidos: usando default</td><td class="num">0</td><td class="num">0</td><td>não</td><td class="sim">WARN</td></tr>
+<tr><td class="num">23</td><td class="id">MCU_RESET</td><td>O micro reiniciou pelo watchdog</td><td class="num">0</td><td class="num">0</td><td>sim</td><td class="sim">WARN</td></tr>
+<tr><td class="num">24</td><td class="id">CAN_BUS</td><td>CAN em bus-off ou sem confirmação</td><td class="num">1000</td><td class="num">1000</td><td>não</td><td class="sim">WARN</td></tr>
+</tbody></table>
+<p>O número da coluna # é o que aparece no byte 1 do quadro de status (0x600) e é o bit correspondente nas máscaras do quadro 0x603.</p>
+
+<h3>Regras gerais do gerenciador</h3>
+<table><thead><tr><td>Macro</td><td class="num">Valor</td><td>O que faz</td></tr></thead><tbody>
+<tr><td class="id">CFG_FAULT_NO_LATCH_BEFORE_READY</td><td class="num">1</td><td>Antes do primeiro ciclo válido (<code>sys.ready</code>), as falhas aparecem mas não travam. Assim o "ainda não tenho medição" da partida não exige reset manual. A saída fica em falha nesse período mesmo assim, porque ainda não há dado.</td></tr>
+<tr><td class="id">CFG_FAULT_OUTPUT_LATCH</td><td class="num">1</td><td>Depois de qualquer TRIP, a saída de falha trava e só libera com reset.</td></tr>
+<tr><td class="id">CFG_FAULT_IC_HOLD_MS</td><td class="num">1000</td><td>Os flags que o TLE9012 limpa ao ser lido são mantidos por 1 s, para dar tempo de ver.</td></tr>
+</tbody></table>
+<h3>Como resetar</h3>
+<p>Pelo depurador: <code>bms.fault.reset_request = 1</code>. Pela CAN: <code>01</code> no ID 0x6F0. O reset limpa as travas <strong>só se a condição já sumiu</strong>; se não sumiu, ele é ignorado e <code>out.reset_refused</code> sobe. Isso é proposital: ninguém consegue "resetar por cima" de uma célula ainda em sobretensão.</p>
+<h3>Como mudar a tabela</h3>
+<p>Cada linha é um <code>X(...)</code>. Para mudar o tempo de confirmação, a trava ou a ação, edito a linha. Para desligar uma falha, ponho <code>0u</code> na coluna EN. Para mudar a prioridade, mudo a linha de lugar. O máximo é 32 falhas, porque a máscara na CAN é de 32 bits.</p>
+<div class="arq">/*  ID                EN  SET_MS CLR_MS LATCH ACAO     TEXTO */
+X(PACK_OVERCURRENT, 1u, 500u,  0u,    1u,   FA_TRIP, "Corrente do pack acima do limite") \</div>
+
+<!-- ======================================================= 9 -->
+<h2 id="s9">9. Balanceamento</h2>
+<p>O balanceamento é passivo: o TLE9012 liga um resistor de 9 Ω em paralelo com a célula mais carregada. A lógica é:</p>
+<ol class="passos">
+<li>Só balanceia se estiver habilitado, sem falha TRIP ou BAL_OFF, com medição válida e com a célula mínima acima de <code>bal_min_cell_mv</code>.</li>
+<li>O alvo é a célula mínima do pack. Cada célula acima de <code>mínima + bal_start_mv</code> entra; sai quando chega a <code>mínima + bal_stop_mv</code>.</li>
+<li>Por CSC, liga no máximo <code>bal_max_groups</code> grupos e limita a potência a <code>bal_budget_mw</code>, reduzindo o PWM.</li>
+<li>Se o NTC de placa passar de 75 °C, o PWM vai caindo; a 90 °C corta aquela CSC; religa abaixo de 85 °C.</li>
+<li>Durante a medição de tensão o balanceamento é pausado (PBOFF), para a queda no resistor não falsear a leitura.</li>
+</ol>
+<p>Se não está balanceando, olho <code>bms.bal.block</code>; cada bit é um motivo:</p>
+<table><thead><tr><td>Bit</td><td>Motivo</td><td>O que fazer</td></tr></thead><tbody>
+<tr><td class="id">0x01</td><td>Desabilitado</td><td>CAN <code>03 01</code> ou <code>bal.enable = 1</code>.</td></tr>
+<tr><td class="id">0x02</td><td>Falha ativa</td><td>Ver <code>fault.active_list</code>.</td></tr>
+<tr><td class="id">0x04</td><td>SDC aberto</td><td>Só acontece se a entrada de SDC estiver habilitada em <code>cfg_board.h</code>.</td></tr>
+<tr><td class="id">0x08</td><td>Sem dado válido</td><td>Ver comunicação e <code>meas.valid</code>.</td></tr>
+<tr><td class="id">0x10</td><td>Célula mínima baixa</td><td>Mínima abaixo de <code>bal_min_cell_mv</code>.</td></tr>
+<tr><td class="id">0x80</td><td>Forçado à mão</td><td>Modo de teste; <code>force_bal_node = 0xFF</code> para sair.</td></tr>
+</tbody></table>
+
+<!-- ======================================================= 10 -->
+<h2 id="s10">10. Sensor de corrente</h2>
+<p>O sensor é um LEM HO 150-S. A saída é 2,5 V com corrente zero e varia 5,333 mV/A, de 0,5 a 4,5 V em ±375 A <span class="cit">[HO, p. 7]</span>. Como o ADC do STM32 vai só até 3,3 V, a saída passa por um divisor 10k/20k (fator 2/3) e um buffer antes do pino A0. No ADC isso fica entre 0,33 e 3,0 V, com o zero em ~1,67 V e ~0,23 A por LSB de 12 bits. <em>Cálculo próprio.</em></p>
+<h3>Ligação</h3>
+<table><thead><tr><td>Sensor</td><td>Vai para</td></tr></thead><tbody>
+<tr><td>Alimentação</td><td>5 V</td></tr>
+<tr><td>0 V</td><td>GND comum com a Nucleo</td></tr>
+<tr><td>Saída</td><td>Divisor 10k/20k → buffer → PA0</td></tr>
+</tbody></table>
+<p>A seta do sensor aponta no sentido da <strong>descarga</strong>. Se a corrente aparecer com o sinal trocado, mudo <code>CFG_CURRENT_SIGN</code> para <code>(-1)</code>.</p>
+<h3>Zero automático</h3>
+<p>O zero do sensor pode variar ±20 mV de fábrica <span class="cit">[HO, p. 7]</span>, o que daria ±3,75 A de erro. Por isso, no boot (contatores abertos, corrente zero) o firmware tira a média de 64 amostras e usa como zero. Se o resultado cair fora de ±40 mV do nominal, ele desconfia (pode ter reiniciado com corrente passando) e fica com o nominal; nesse caso <code>cur.zeroed = 0</code> e aparece o aviso <code>CURRENT_SENSOR</code>. Dá para medir o zero de novo pela CAN (<code>0A</code>) ou pelo depurador (<code>cur.zero_request = 1</code>), <strong>sempre com corrente zero</strong>.</p>
+<h3>Testar só com a Nucleo</h3>
+<p>Sem o sensor, coloco um potenciômetro entre 3V3 e GND com o cursor no A0. Com ~1,67 V a corrente fica perto de zero; girando, <code>cur.ma</code> sobe (descarga) ou desce (carga). Abaixo de ~0,27 V ou acima de ~3,07 V no pino (saída do sensor fora de 0,4–4,6 V), a leitura fica inválida e aparece <code>CURRENT_SENSOR</code>. O pino solto também gera esse aviso.</p>
+<h3>Proteção</h3>
+<p>Se a corrente filtrada passar de <code>cur_dis_max_a</code> (descarga, 105 A) ou de <code>cur_chg_max_a</code> (carga, 25 A) por 500 ms, entra <code>PACK_OVERCURRENT</code> (TRIP, travada). Os 500 ms existem para picos curtos de arrancada não desligarem o carro; quero rever esse tempo quando tiver dados reais de corrente do carro.</p>
+
+<!-- ======================================================= 11 -->
+<h2 id="s11">11. Mapa CAN</h2>
+<p>500 kbit/s, IDs padrão de 11 bits, little-endian. Os IDs e períodos estão em <code>cfg_can.h</code>.</p>
+<h3>Quadros que o BMS envia</h3>
+<table><thead><tr><td>ID</td><td class="num">Período</td><td>Nome</td><td>Conteúdo (byte: campo)</td></tr></thead><tbody>
+<tr><td class="id">0x600</td><td class="num">100 ms</td><td>STATUS</td><td>0: flags (bit0 linha de falha, bit1 saída travada, bit2 balanceando, bit3 cadeia pronta, bit4 medição válida, bit5 teste ativo, bit6 balanceamento habilitado, bit7 SDC fechado) · 1: falha principal (#) · 2: nó · 3: célula/canal · 4: modo · 5: contador de vida · 6–7: nº de falhas ativas</td></tr>
+<tr><td class="id">0x601</td><td class="num">100 ms</td><td>PACK</td><td>0–1: tensão do pack (0,1 V) · 2–3: célula mín. (mV) · 4–5: célula máx. (mV) · 6: índice da mín. · 7: índice da máx.</td></tr>
+<tr><td class="id">0x602</td><td class="num">500 ms</td><td>TEMP</td><td>0–1: célula mais quente (dC) · 2–3: mais fria (dC) · 4–5: placa mais quente (dC) · 6: índice da mais quente · 7: nº de NTCs válidos</td></tr>
+<tr><td class="id">0x603</td><td class="num">500 ms</td><td>FAULTS</td><td>0–3: máscara de falhas ativas · 4–7: máscara de travadas (bit n = falha # n)</td></tr>
+<tr><td class="id">0x604</td><td class="num">500 ms</td><td>BALANCE</td><td>0: grupos balanceando · 1: menor PWM em uso (degraus) · 2–3: alvo (mV) · 4–5: potência total (0,1 W)</td></tr>
+<tr><td class="id">0x605</td><td class="num">100 ms</td><td>CURRENT</td><td>0–1: corrente filtrada (0,1 A, com sinal) · 2–3: instantânea (0,1 A) · 4–5: saída do sensor (mV) · 6: bit0 válida, bit1 zero medido</td></tr>
+<tr><td class="id">0x610</td><td class="num">mux</td><td>CELLS</td><td>0: nº do quadro f · 1–6: três células (mV), índices 3f, 3f+1, 3f+2</td></tr>
+<tr><td class="id">0x611</td><td class="num">mux</td><td>TEMPS</td><td>0: nº do quadro f · 1–6: três NTCs (dC), índices 3f…3f+2; sem leitura = −32768</td></tr>
+<tr><td class="id">0x6FE</td><td class="num">1 s</td><td>VERSION</td><td>0–2: versão (maior, menor, patch) · 3: modo · 4: nº de CSCs · 5: células por CSC</td></tr>
+</tbody></table>
+<p>Os quadros multiplexados (0x610/0x611) saem 4 por vez a cada 20 ms, em rodízio, até cobrir todas as células e NTCs. O índice da célula é <code>nó × células_por_nó + célula</code>; o do NTC é <code>nó × 5 + canal</code>.</p>
+<h3>Comandos (0x6F0) e resposta (0x6F1)</h3>
+<table><thead><tr><td>Byte 0</td><td>Comando</td><td>Bytes seguintes</td><td>Modo</td></tr></thead><tbody>
+<tr><td class="id">01</td><td>Reset de falhas</td><td>—</td><td>todos</td></tr>
+<tr><td class="id">02</td><td>Injetar falha</td><td>1: tipo (0–8) · 2: nó</td><td>fora do carro</td></tr>
+<tr><td class="id">03</td><td>Liga/desliga balanceamento</td><td>1: 0 ou 1</td><td>todos</td></tr>
+<tr><td class="id">04</td><td>Mudar parâmetro</td><td>1: ID · 2–5: valor int32</td><td>todos</td></tr>
+<tr><td class="id">05</td><td>Gravar parâmetros na flash</td><td>—</td><td>todos</td></tr>
+<tr><td class="id">06</td><td>Voltar aos defaults (sem gravar)</td><td>—</td><td>todos</td></tr>
+<tr><td class="id">07</td><td>Forçar saída</td><td>1: 0 auto, 1 falha, 2 OK</td><td>fora do carro</td></tr>
+<tr><td class="id">08</td><td>Forçar balanceamento</td><td>1: nó (0xFF sai) · 2–3: máscara de canais</td><td>fora do carro</td></tr>
+<tr><td class="id">09</td><td>Ler parâmetro</td><td>1: ID</td><td>todos</td></tr>
+<tr><td class="id">0A</td><td>Medir zero do sensor de corrente</td><td>— (só com corrente zero!)</td><td>todos</td></tr>
+</tbody></table>
+<p>A resposta no 0x6F1 traz no byte 0 o comando e no byte 1 o resultado: <strong>00</strong> = OK, <strong>01</strong> = recusado (valor fora da faixa, incoerente ou não suportado), <strong>FE</strong> = quadro curto demais, <strong>FF</strong> = comando desconhecido ou bloqueado neste modo. No comando 09, os bytes 2 a 6 trazem o ID e o valor.</p>
+
+<!-- ======================================================= 12 -->
+<h2 id="s12">12. Testes e demonstração</h2>
+<h3>Injeção de falha</h3>
+<p>A injeção move o limite de proteção para perto da leitura atual (200 mV ou 5 °C além dela), então a falha acontece de verdade e passa pelo mesmo caminho de uma falha real: debounce, trava, saída em alto. No modo SIMULATION, a injeção atua dentro do modelo da cadeia.</p>
+<table><thead><tr><td class="num">Tipo</td><td>Nome</td><td>O que acontece</td><td>Hardware</td><td>Simulação</td></tr></thead><tbody>
+<tr><td class="num">0</td><td class="id">NONE</td><td>Sem injeção (volta ao normal)</td><td class="sim">sim</td><td class="sim">sim</td></tr>
+<tr><td class="num">1</td><td class="id">CELL_OV</td><td>Sobretensão de célula</td><td class="sim">sim</td><td class="sim">sim</td></tr>
+<tr><td class="num">2</td><td class="id">CELL_UV</td><td>Subtensão de célula</td><td class="sim">sim</td><td class="sim">sim</td></tr>
+<tr><td class="num">3</td><td class="id">CELL_OT</td><td>Sobretemperatura de célula</td><td class="sim">sim</td><td class="sim">sim</td></tr>
+<tr><td class="num">4</td><td class="id">CELL_UT</td><td>Subtemperatura de célula</td><td class="sim">sim</td><td class="sim">sim</td></tr>
+<tr><td class="num">5</td><td class="id">OPEN_WIRE</td><td>Fio de célula aberto</td><td class="talvez">só bancada</td><td class="sim">sim</td></tr>
+<tr><td class="num">6</td><td class="id">TEMP_SENSOR</td><td>NTC aberto</td><td class="nao">não</td><td class="sim">sim</td></tr>
+<tr><td class="num">7</td><td class="id">COMM_LOSS</td><td>Perda de comunicação com uma CSC</td><td class="sim">sim</td><td class="sim">sim</td></tr>
+<tr><td class="num">8</td><td class="id">OVERCURRENT</td><td>Sobrecorrente do pack</td><td class="nao">não</td><td class="sim">sim</td></tr>
+</tbody></table>
+<p>No hardware, as injeções 6 e 8 são recusadas (<code>test.inject_status = 1</code>): para testar de verdade, desconecto um NTC ou passo corrente pelo sensor. Há três jeitos de injetar:</p>
+<ul>
+<li><strong>Botão azul (B1):</strong> cada aperto passa para o próximo tipo (0 → 1 → … → 8 → 0). Não precisa de PC. O tipo ativo aparece em <code>test.inject_name</code>.</li>
+<li><strong>Depurador:</strong> <code>bms.test.inject_req = n</code> (e <code>inject_node</code> para escolher a CSC).</li>
+<li><strong>CAN:</strong> <code>02 &lt;tipo&gt; &lt;nó&gt;</code>; por exemplo, <code>02 01 00</code> = sobretensão na CSC 0 (fora do VEHICLE).</li>
+</ul>
+<p>Toda troca de injeção já pede um reset sozinha; então, ao voltar para NONE, a saída libera assim que a condição some.</p>
+
+<h3>Roteiro para mostrar na inspeção</h3>
+<ol class="passos">
+<li>Mostro o LED piscando, <code>fault.active_list = "Nenhuma"</code> e a linha de falha em 0 V.</li>
+<li>Aperto o botão uma vez (<code>CELL_OV</code>): o LED fica aceso, a linha vai a 12 V, o SDC abre e <code>top_text</code> mostra "Sobretensao de celula", com o nó e a célula.</li>
+<li>Mando um reset pelo depurador com a falha presente: nada acontece e <code>reset_refused</code> sobe. Isso mostra que o reset não passa por cima de uma falha real.</li>
+<li>Aperto até voltar para <code>NONE</code>: a condição some, o reset automático libera a saída e o LED volta a piscar.</li>
+<li>Repito com <code>CELL_UV</code>, <code>CELL_OT</code> e <code>COMM_LOSS</code>. Para o NTC, tiro o conector de um sensor de célula: em 1 s aparece <code>TEMP_SENSOR</code>.</li>
+<li>Para o fail-safe, aperto o reset da Nucleo ou tiro a alimentação do master: a linha sobe para falha.</li>
+</ol>
+<h3>Forçar saídas (fora do VEHICLE)</h3>
+<p><code>force_out = 1</code> coloca a saída em falha sem nenhuma condição, para testar o cabeamento até a placa auxiliar. <code>force_out = 2</code> força OK, mas, como <code>CFG_TEST_ALLOW_UNSAFE_FORCE = 0</code>, não apaga uma falha TRIP ativa. <code>force_bal_node</code> + <code>force_bal_mask</code> ligam à mão o balanceamento de canais específicos (para medir a corrente no resistor ou ver o LED do canal); ele também para se houver falha TRIP.</p>
+
+<!-- ======================================================= 13 -->
+<h2 id="s13">13. Resolução de problemas</h2>
+<h3>A cadeia não sobe (chain.ready = 0)</h3>
+<p>O campo <code>chain.init_fail_step</code> diz onde parou, e <code>init_fail_node</code> diz em qual CSC:</p>
+<table><thead><tr><td class="num">Passo</td><td>Nome</td><td>O que costuma ser</td></tr></thead><tbody>
+<tr><td class="num">0</td><td>NONE</td><td>Subiu tudo.</td></tr>
+<tr><td class="num">1</td><td>ASSIGN</td><td>A CSC não respondeu ao endereçamento: cabo da iso UART, alimentação da CSC, TLE9015 dormindo (PB0, VIO) ou USART errada no .ioc.</td></tr>
+<tr><td class="num">2</td><td>WATCHDOG</td><td>Falha ao escrever o watchdog do TLE9012.</td></tr>
+<tr><td class="num">3</td><td>THRESHOLDS</td><td>Falha ao escrever os limites de OV/UV.</td></tr>
+<tr><td class="num">4</td><td>CHANNELS</td><td>Falha ao escrever a máscara de canais.</td></tr>
+<tr><td class="num">5</td><td>TEMP</td><td>Falha ao configurar os NTCs.</td></tr>
+<tr><td class="num">6</td><td>ROUND_ROBIN</td><td>Falha ao configurar o diagnóstico cíclico.</td></tr>
+<tr><td class="num">7</td><td>FAULT_MASK</td><td>Falha ao escrever a máscara de erros.</td></tr>
+<tr><td class="num">8</td><td>MULTIREAD</td><td>Falha ao configurar a leitura múltipla.</td></tr>
+<tr><td class="num">9</td><td>BALANCE_OFF</td><td>Falha ao desligar o balanceamento no boot.</td></tr>
+<tr><td class="num">10</td><td>READBACK</td><td>Escreveu, mas a releitura não confere (gera <code>CHAIN_CONFIG</code>).</td></tr>
+</tbody></table>
+<p>Os passos 2 a 9 quase sempre são comunicação ruim (ruído, cabo longo, conector). Se só o passo 1 falha, o problema está na primeira CSC ou no próprio TLE9015.</p>
+
+<h3>Outros sintomas</h3>
+<table><thead><tr><td>Sintoma</td><td>Causa provável</td><td>O que fazer</td></tr></thead><tbody>
+<tr><td>Não compila: <code>#error ... CFG_*_ENABLE</code></td><td>Um liga/desliga ficou sem definir num modo</td><td>Definir o macro com <code>0u</code> ou <code>1u</code> para todos os modos.</td></tr>
+<tr><td>Não compila: <code>_Static_assert</code></td><td>Limites incoerentes</td><td>Ler a mensagem; ela diz qual regra quebrou.</td></tr>
+<tr><td>Saída em falha logo ao ligar</td><td>Normal até o primeiro ciclo válido</td><td>Esperar <code>sys.ready = 1</code>; se continuar, ver <code>active_list</code>.</td></tr>
+<tr><td>Reset não faz nada</td><td>Condição ainda presente</td><td>Ver <code>fault.cond[]</code> e <code>out.reset_refused</code>.</td></tr>
+<tr><td><code>PARAMS_DEFAULT</code> ativo</td><td>Flash vazia (primeira gravação) ou a tabela de parâmetros mudou de versão</td><td>Ajustar e mandar <code>05</code> (gravar).</td></tr>
+<tr><td><code>MCU_RESET</code> ativo</td><td>O watchdog reiniciou o micro</td><td>Ver <code>sys.cycle_us_max</code>; resetar a falha.</td></tr>
+<tr><td><code>CURRENT_SENSOR</code> e <code>cur.zeroed = 0</code></td><td>Boot com corrente passando, sensor sem alimentação ou A0 solto</td><td>Conferir a ligação; com corrente zero, mandar <code>0A</code>.</td></tr>
+<tr><td>Corrente com sinal trocado</td><td>Sensor montado ao contrário</td><td><code>CFG_CURRENT_SIGN (-1)</code>.</td></tr>
+<tr><td>Corrente com erro de ganho de 1–2 %</td><td>3V3 da placa diferente de 3,300 V</td><td>Medir o 3V3 e colocar em <code>CFG_CURRENT_VDDA_MV</code>.</td></tr>
+<tr><td>CAN mudo / <code>CAN_BUS</code> ativo</td><td>Sem transceptor, sem outro nó para dar ACK, sem terminação de 120 Ω, ou Std Filters Nbr = 0 no .ioc</td><td>Conferir o .ioc e o barramento. No modo SIMULATION a CAN é loopback e não depende disso.</td></tr>
+<tr><td><code>OPEN_WIRE</code> falso no carro</td><td>Janela <code>ol_min/ol_max</code> ainda não ajustada ao pack</td><td>Medir em bancada e ajustar os parâmetros 0x04/0x05.</td></tr>
+<tr><td><code>BOARD_NTC</code> no carro</td><td>NTC de placa (TMP0) solto ou danificado</td><td>Balanceamento fica bloqueado até a leitura voltar; conferir a CSC indicada em <code>top_node</code>.</td></tr>
+<tr><td>Temperatura errada na placa de avaliação</td><td>Jumpers X40–X44 diferentes do esperado</td><td>Com jumper: 5197 em <code>R_PARALLEL</code>; sem jumper: 0.</td></tr>
+</tbody></table>
+
+<!-- ======================================================= 14 -->
+<h2 id="s14">14. Referências</h2>
+<ol class="refs">
+<li><strong>[HO]</strong> LEM. <em>Current Transducer HO 50…250-S series</em>, datasheet v7 — sensibilidade, Uref, faixa de medida e tolerância do zero, p. 7.</li>
+<li><strong>[P28A]</strong> Samsung SDI. <em>INR18650-P28A Product Data Sheet</em>, v1.3 — tensões de carga e corte, correntes máximas, p. 1.</li>
+<li><strong>[TLE9012 DS]</strong> Infineon. <em>TLE9012DQU Data Sheet</em> — número máximo de CIs na cadeia, p. 1.</li>
+<li><strong>[TLE9012/9015 UM]</strong> Infineon. <em>TLE9012DQU / TLE9015DQU User Manual</em> — registradores usados pelo driver.</li>
+<li>AMPERA. <em>Relatório da estrutura do software do BMS</em> — o porquê de cada decisão de projeto.</li>
+<li>Firmware 2.0.0, pasta <code>Core/Inc/config/</code> — fonte de todos os valores das tabelas deste guia.</li>
+</ol>
+</main>
+<footer>AMPERA · Guia de uso do BMS · Rev. 1.0 · firmware 2.0.0</footer>
+</div></body></html>
