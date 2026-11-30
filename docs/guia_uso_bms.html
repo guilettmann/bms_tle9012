@@ -61,7 +61,7 @@
 <div class="faixa">
   <div><h1>Guia de uso do BMS</h1>
   <p class="sub">Como gravar, configurar, parametrizar e testar o firmware do BMS (TLE9012 + STM32G491) nos três modos</p></div>
-  <div class="meta">Guia de uso<br>Rev. 1.0 · firmware 2.0.0<br>30/11/2026</div>
+  <div class="meta">Guia de uso<br>Rev. 1.1 · firmware 2.0.0<br>30/11/2026</div>
 </div>
 <div class="identificacao"><strong>Equipe:</strong> AMPERA &nbsp;•&nbsp; <strong>Autor:</strong> Guilherme Lettmann &nbsp;•&nbsp; <strong>Regulamento:</strong> Formula SAE Rules 2027, Version 1.0</div>
 <main>
@@ -69,7 +69,7 @@
 <div class="indice"><div class="rot">Sumário</div><ol>
 <li><a href="#s1">Sobre este guia</a></li>
 <li><a href="#s2">Como o BMS funciona, em uma página</a></li>
-<li><a href="#s3">O que eu preciso para começar</a></li>
+<li><a href="#s3">O que é preciso para começar</a></li>
 <li><a href="#s4">Os três modos</a></li>
 <li><a href="#s5">Gravar e acompanhar pelo depurador</a></li>
 <li><a href="#s6">Configuração por arquivo (cfg_*.h)</a></li>
@@ -85,14 +85,14 @@
 
 <!-- ======================================================= 1 -->
 <h2 id="s1">1. Sobre este guia</h2>
-<p>Escrevi este guia para quem vai usar o BMS no dia a dia: gravar a placa, mudar um limite, testar uma falha ou mostrar o sistema para o juiz. Ele não explica <em>por que</em> o software foi construído assim (isso está no relatório de estrutura do software); aqui o foco é <strong>como usar</strong>.</p>
-<p>Três convenções valem para o guia todo:</p>
+<p>Este guia é para quem vai usar o BMS no dia a dia: gravar a placa, mudar um limite, testar uma falha ou mostrar o sistema para o juiz. Ele não explica <em>por que</em> o software foi feito desse jeito (isso está no relatório de estrutura do software); aqui o foco é <strong>como usar</strong>.</p>
+<p>Três combinados valem para o guia todo:</p>
 <ul>
-<li><strong>Temperatura em décimos de grau (dC):</strong> no código e na CAN, <code>550</code> quer dizer 55,0 °C. Fiz assim para não usar ponto flutuante nos limites.</li>
+<li><strong>Temperatura em décimos de grau (dC):</strong> no código e na CAN, <code>550</code> quer dizer 55,0 °C. Assim os limites ficam em número inteiro, sem vírgula.</li>
 <li><strong>Tensão em mV, corrente em A</strong> nos limites, e em mA ou 0,1 A nas leituras.</li>
 <li><strong>Corrente positiva = descarga</strong> (saindo do pack). Carga é negativa.</li>
 </ul>
-<div class="nota"><div class="rot">Fontes</div>Os números que vêm de datasheet aparecem com a citação ao lado, no formato <span class="cit">[documento, página]</span>. Contas minhas estão marcadas como <em>cálculo próprio</em>. O resto são escolhas de projeto. Todos os valores das tabelas foram copiados do firmware 2.0.0; se alguém mudar um <code>cfg_*.h</code>, o arquivo vale mais que este PDF.</div>
+<div class="nota"><div class="rot">Fontes</div>Os números que vêm de datasheet aparecem com a citação ao lado, no formato <span class="cit">[documento, página]</span>. Contas feitas pela equipe estão marcadas como <em>cálculo próprio</em>. O resto são escolhas de projeto. Todos os valores das tabelas foram copiados do firmware 2.0.0; se alguém mudar um <code>cfg_*.h</code>, o arquivo vale mais que este PDF.</div>
 
 <!-- ======================================================= 2 -->
 <h2 id="s2">2. Como o BMS funciona, em uma página</h2>
@@ -110,10 +110,10 @@
 <div class="decisao"><div class="peca">A regra mais importante</div><p>Qualquer falha grave (ação <strong>TRIP</strong>) coloca a saída de falha em <strong>nível alto</strong>, e ela <strong>fica travada</strong> até alguém mandar um reset com a condição já resolvida. Se o micro travar ou resetar, a linha também vai para falha (fail-safe pelo transistor da placa master e pelo watchdog).</p></div>
 
 <!-- ======================================================= 3 -->
-<h2 id="s3">3. O que eu preciso para começar</h2>
+<h2 id="s3">3. O que é preciso para começar</h2>
 <h3>Software</h3>
 <ul>
-<li>STM32CubeIDE (o projeto está em <code>firmware/bms_tle9012</code>). Compilei com o ARM GCC 13.3 que vem com ele; os três modos compilam sem nenhum aviso.</li>
+<li>STM32CubeIDE (o projeto está em <code>firmware/bms_tle9012</code>). O compilador é o ARM GCC 13.3 que já vem com ele; os três modos compilam sem nenhum aviso.</li>
 <li>Para mexer na CAN pelo PC: qualquer interface CAN de 500 kbit/s (PCAN, CANable, etc.).</li>
 </ul>
 <h3>Pinos da Nucleo</h3>
@@ -140,7 +140,7 @@
 
 <!-- ======================================================= 4 -->
 <h2 id="s4">4. Os três modos</h2>
-<p>O modo é a <strong>primeira coisa que eu confiro antes de gravar</strong>. Ele fica em <code>Core/Inc/config/cfg_mode.h</code>; basta deixar uma linha descomentada:</p>
+<p>O modo é a <strong>primeira coisa a conferir antes de gravar</strong>. Ele fica em <code>Core/Inc/config/cfg_mode.h</code>; basta deixar uma linha descomentada:</p>
 <div class="arq">#define BMS_MODE BMS_MODE_BENCH_EVAL
 //#define BMS_MODE BMS_MODE_SIMULATION
 //#define BMS_MODE BMS_MODE_VEHICLE</div>
@@ -159,21 +159,21 @@
 </tbody></table>
 
 <h3>VEHICLE</h3>
-<p>É o firmware que vai para o carro. A cadeia tem 20 CSCs e os limites são os das células P28A com margem. Os testes que poderiam esconder uma falha real (forçar a saída em "OK", forçar balanceamento) nem são compilados. A injeção de falha pelo botão continua existindo, porque é ela que eu uso para mostrar o BMS abrindo o SDC na inspeção.</p>
+<p>É o firmware que vai para o carro. A cadeia tem 20 CSCs e os limites são os das células P28A com margem. Os testes que poderiam esconder uma falha real (forçar a saída em "OK", forçar balanceamento) nem são compilados. A injeção de falha pelo botão continua existindo, porque é com ela que se mostra o BMS abrindo o SDC na inspeção.</p>
 
 <h3>BENCH_EVAL</h3>
-<p>Uso com a placa de avaliação do TLE9012 da Infineon, que tem um divisor resistivo no lugar das células. Por isso os limites de tensão são baixos (2000/500 mV) e o teste de fio aberto fica desligado (o divisor dispara falso). Os jumpers X40–X44 da placa de avaliação colocam 5,1 kΩ em paralelo com o NTC; o firmware compensa isso com <code>CFG_TEMP_R_PARALLEL_OHM = 5197</code>.</p>
+<p>Serve para a placa de avaliação do TLE9012 da Infineon, que tem um divisor resistivo no lugar das células. Por isso os limites de tensão são baixos (2000/500 mV) e o teste de fio aberto fica desligado (o divisor dispara falso). Os jumpers X40–X44 da placa de avaliação colocam 5,1 kΩ em paralelo com o NTC; o firmware compensa isso com <code>CFG_TEMP_R_PARALLEL_OHM = 5197</code>.</p>
 
 <h3>SIMULATION</h3>
 <p>Não precisa de nada além da Nucleo. O transporte da iso UART é trocado por um modelo (<code>port_sim.c</code>) que responde como 20 TLE9012 de verdade: células em torno de 3700 mV com espalhamento de 40 mV, NTCs de 10 kΩ (25 °C), e as células que estão balanceando caem 2 mV/s. A injeção de falha atua dentro do modelo, então <strong>todas</strong> as falhas podem ser testadas, inclusive as que não dá para provocar no hardware. A CAN fica em loopback: os quadros saem e voltam dentro do próprio micro, sem transceptor.</p>
-<div class="aviso"><div class="rot">Atenção</div>O sensor de corrente é lido nos três modos. Se o pino A0 ficar solto, a leitura flutua e aparece a falha <code>CURRENT_SENSOR</code> (só aviso). Para desligar a leitura de vez, coloco <code>CFG_CURRENT_ENABLE 0u</code> em <code>cfg_current.h</code>.</div>
+<div class="aviso"><div class="rot">Atenção</div>O sensor de corrente é lido nos três modos. Se o pino A0 ficar solto, a leitura flutua e aparece a falha <code>CURRENT_SENSOR</code> (só aviso). Para desligar a leitura de vez, é só colocar <code>CFG_CURRENT_ENABLE 0u</code> em <code>cfg_current.h</code>.</div>
 
 <!-- ======================================================= 5 -->
 <h2 id="s5">5. Gravar e acompanhar pelo depurador</h2>
 <ol class="passos">
-<li>Escolho o modo em <code>cfg_mode.h</code>.</li>
-<li>Compilo (Ctrl+B) e gravo em Debug (F11). Se aparecer <code>#error</code> ou <code>_Static_assert</code>, é configuração incoerente (seção 13): o firmware não deixa compilar um BMS com limite invertido, por exemplo.</li>
-<li>Na aba <strong>Live Expressions</strong>, adiciono só <code>bms</code>. Tudo o que o BMS sabe está dentro dessa variável.</li>
+<li>Escolher o modo em <code>cfg_mode.h</code>.</li>
+<li>Compilar (Ctrl+B) e gravar em Debug (F11). Se aparecer <code>#error</code> ou <code>_Static_assert</code>, tem configuração sem sentido (seção 13): o firmware não deixa compilar um BMS com limite invertido, por exemplo.</li>
+<li>Na aba <strong>Live Expressions</strong>, adicionar só <code>bms</code>. Tudo o que o BMS sabe está dentro dessa variável.</li>
 </ol>
 <h3>O que olhar dentro de bms</h3>
 <table><thead><tr><td>Campo</td><td>O que mostra</td></tr></thead><tbody>
@@ -199,8 +199,8 @@
 <tr><td class="id">bal.block</td><td>Por que o balanceamento está bloqueado (seção 9).</td></tr>
 <tr><td class="id">test.inject_name</td><td>A falha que está sendo injetada agora, em texto.</td></tr>
 </tbody></table>
-<p>Os campos de <strong>comando</strong> (marcados como CMD no código) fazem o firmware agir quando eu escrevo neles pelo depurador:</p>
-<table><thead><tr><td>Escrevo em</td><td>Valor</td><td>Efeito</td></tr></thead><tbody>
+<p>Os campos de <strong>comando</strong> (marcados como CMD no código) fazem o firmware agir quando se escreve neles pelo depurador:</p>
+<table><thead><tr><td>Campo</td><td>Valor</td><td>Efeito</td></tr></thead><tbody>
 <tr><td class="id">fault.reset_request</td><td class="num">1</td><td>Reset das falhas travadas e da saída.</td></tr>
 <tr><td class="id">test.inject_req</td><td class="num">0–8</td><td>Injeta uma falha (seção 12).</td></tr>
 <tr><td class="id">test.inject_node</td><td class="num">0–19</td><td>CSC alvo da injeção (0 = a mais perto do master).</td></tr>
@@ -219,7 +219,7 @@
 
 <!-- ======================================================= 6 -->
 <h2 id="s6" class="quebra">6. Configuração por arquivo (cfg_*.h)</h2>
-<p>Tudo o que dá para ajustar está em <code>Core/Inc/config/</code>, um arquivo por assunto, e nenhum número mágico fica espalhado no código. Quando eu mudo algo aqui, preciso recompilar e gravar. Os valores marcados com ★ também são <strong>parâmetros</strong>: o que está no arquivo é só o default, e dá para mudar pela CAN sem regravar (seção 7).</p>
+<p>Tudo o que dá para ajustar está em <code>Core/Inc/config/</code>, um arquivo por assunto, e nenhum número mágico fica espalhado no código. Mudou algo aqui, tem que recompilar e gravar de novo. Os valores marcados com ★ também são <strong>parâmetros</strong>: o que está no arquivo é só o default, e dá para mudar pela CAN sem regravar (seção 7).</p>
 <table><thead><tr><td>Arquivo</td><td>Assunto</td></tr></thead><tbody>
 <tr><td class="id">cfg_mode.h</td><td>Modo e versão do firmware</td></tr>
 <tr><td class="id">cfg_board.h</td><td>Pinos usados em tempo de execução e checklist do .ioc</td></tr>
@@ -266,10 +266,10 @@
 
 <h3>cfg_cell.h — tensão das células</h3>
 <table><thead><tr><td>Macro</td><td class="num">Carro / bancada</td><td>O que quer dizer</td></tr></thead><tbody>
-<tr><td class="id">CFG_CELL_OV_MV ★</td><td class="num">4190 / 2000</td><td>Sobretensão. A P28A carrega até 4,2 V <span class="cit">[P28A, p. 1]</span>; deixei 10 mV de margem.</td></tr>
-<tr><td class="id">CFG_CELL_UV_MV ★</td><td class="num">2550 / 500</td><td>Subtensão. O corte da P28A é 2,5 V <span class="cit">[P28A, p. 1]</span>; deixei 50 mV de margem.</td></tr>
+<tr><td class="id">CFG_CELL_OV_MV ★</td><td class="num">4190 / 2000</td><td>Sobretensão. A P28A carrega até 4,2 V <span class="cit">[P28A, p. 1]</span>; o limite fica 10 mV abaixo, de margem.</td></tr>
+<tr><td class="id">CFG_CELL_UV_MV ★</td><td class="num">2550 / 500</td><td>Subtensão. O corte da P28A é 2,5 V <span class="cit">[P28A, p. 1]</span>; o limite fica 50 mV acima, de margem.</td></tr>
 <tr><td class="id">CFG_CELL_HYST_MV ★</td><td class="num">200</td><td>Histerese: depois de OV, a célula precisa cair 200 mV abaixo do limite para a condição sumir (em UV, subir 200 mV).</td></tr>
-<tr><td class="id">CFG_OL_MIN_MV / MAX ★</td><td class="num">60 / 220</td><td>Janela do teste de fio aberto; fora dela = fio rompido. <em>Ainda vou ajustar em bancada com o pack real.</em></td></tr>
+<tr><td class="id">CFG_OL_MIN_MV / MAX ★</td><td class="num">60 / 220</td><td>Janela do teste de fio aberto; fora dela = fio rompido. <em>Ainda falta ajustar em bancada com o pack real.</em></td></tr>
 <tr><td class="id">CFG_CELL_DELTA_WARN_MV ★</td><td class="num">100</td><td>Diferença máx − mín acima disso gera o aviso <code>CELL_DELTA</code>.</td></tr>
 <tr><td class="id">CFG_CELL_PLAUSIBLE_MIN/MAX</td><td class="num">100 / 4900</td><td>Leitura fora disso é tratada como medida inválida, não como célula.</td></tr>
 </tbody></table>
@@ -321,7 +321,7 @@
 <tr><td class="id">CFG_CURRENT_RANGE_A</td><td class="num">375</td><td>Faixa de medida ±375 A <span class="cit">[HO, p. 7]</span>.</td></tr>
 <tr><td class="id">CFG_CURRENT_SIGN</td><td class="num">+1</td><td>−1 se o sensor estiver montado ao contrário da seta.</td></tr>
 <tr><td class="id">CFG_CURRENT_VALID_MIN/MAX_MV</td><td class="num">400 / 4600</td><td>Saída do sensor fora disso = leitura inválida (cabo solto, sensor sem alimentação).</td></tr>
-<tr><td class="id">CFG_CURRENT_VDDA_MV</td><td class="num">3300</td><td>Referência do ADC. Se eu medir o 3V3 da placa com multímetro e colocar aqui, o ganho fica mais exato.</td></tr>
+<tr><td class="id">CFG_CURRENT_VDDA_MV</td><td class="num">3300</td><td>Referência do ADC. Medindo o 3V3 da placa com multímetro e colocando o valor aqui, o ganho fica mais exato.</td></tr>
 <tr><td class="id">CFG_CURRENT_DIV_R_TOP/BOTTOM</td><td class="num">10 k / 20 k</td><td>Divisor que traz 0,5–4,5 V para 0,33–3,0 V.</td></tr>
 <tr><td class="id">CFG_CURRENT_PERIOD_MS</td><td class="num">10</td><td>Leitura a cada 10 ms.</td></tr>
 <tr><td class="id">CFG_CURRENT_FILTER_SHIFT</td><td class="num">3</td><td>Filtro com constante de tempo de ~80 ms.</td></tr>
@@ -342,7 +342,7 @@
 <tr><td class="id">CFG_SIM_NTC_OHM</td><td class="num">10 000</td><td>NTC simulado (25 °C).</td></tr>
 </tbody></table>
 
-<div class="regra"><div class="rot">O compilador me protege</div>Em <code>bms_config.h</code> há verificações que impedem compilar uma configuração sem sentido: UV acima de OV, histerese maior que a faixa, retorno de OT acima do disparo, STOP de balanceamento acima de START, mais de 38 CSCs, limite de corrente acima da faixa do sensor, ou um macro <code>CFG_*_ENABLE</code> esquecido sem definir. A mensagem do erro diz o que está errado.</div>
+<div class="regra"><div class="rot">O compilador barra configuração errada</div>Em <code>bms_config.h</code> há verificações que impedem compilar uma configuração sem sentido: UV acima de OV, histerese maior que a faixa, retorno de OT acima do disparo, STOP de balanceamento acima de START, mais de 38 CSCs, limite de corrente acima da faixa do sensor, ou um macro <code>CFG_*_ENABLE</code> esquecido sem definir. A mensagem do erro diz o que está errado.</div>
 
 <!-- ======================================================= 7 -->
 <h2 id="s7">7. Parâmetros alteráveis pela CAN</h2>
@@ -372,7 +372,7 @@
 <tr><td class="id">0x30</td><td>cur_dis_max_a</td><td>A</td><td class="num">1…375</td><td>Sobrecorrente de descarga</td></tr>
 <tr><td class="id">0x31</td><td>cur_chg_max_a</td><td>A</td><td class="num">1…375</td><td>Sobrecorrente de carga</td></tr>
 </tbody></table>
-<p>Além da faixa de cada um, o BMS recusa um conjunto incoerente: UV ≥ OV, retorno de OT ≥ disparo, retorno de UT ≤ disparo, religar a placa ≥ corte, início do derating &gt; fim, ou STOP ≥ START do balanceamento. Por isso às vezes preciso mudar dois parâmetros na ordem certa (por exemplo, subir o OV antes de subir o UV).</p>
+<p>Além da faixa de cada um, o BMS recusa um conjunto incoerente: UV ≥ OV, retorno de OT ≥ disparo, retorno de UT ≤ disparo, religar a placa ≥ corte, início do derating &gt; fim, ou STOP ≥ START do balanceamento. Por isso, às vezes é preciso mudar dois parâmetros na ordem certa (por exemplo, subir o OV antes de subir o UV).</p>
 
 <h3>Como mudar um parâmetro, passo a passo</h3>
 <p>Todos os comandos vão no ID <strong>0x6F0</strong> e a resposta volta no <strong>0x6F1</strong>. Números com mais de um byte são <strong>little-endian</strong> (byte menos significativo primeiro).</p>
@@ -380,7 +380,7 @@
 <li><strong>Mudar (vale na hora, mas só na RAM):</strong> <code>04 &lt;id&gt; &lt;valor int32 LE&gt;</code>.<br>Exemplo: OV = 4150 mV (0x1036) → <code>04 01 36 10 00 00</code>.</li>
 <li><strong>Conferir:</strong> <code>09 &lt;id&gt;</code>. O ACK volta <code>09 00 &lt;id&gt; &lt;valor int32 LE&gt;</code>.<br>Exemplo: <code>09 01</code> → <code>09 00 01 36 10 00 00</code>.</li>
 <li><strong>Gravar na flash:</strong> <code>05</code>. Só depois disso o valor sobrevive a um desligamento.</li>
-<li><strong>Voltar aos defaults:</strong> <code>06</code>. Isso não grava; para gravar os defaults, mando <code>05</code> em seguida.</li>
+<li><strong>Voltar aos defaults:</strong> <code>06</code>. Isso não grava; para gravar os defaults, mandar <code>05</code> em seguida.</li>
 </ol>
 <div class="nota"><div class="rot">Valor negativo</div>Para subtemperatura de −10,0 °C (−100 dC), o int32 é 0xFFFFFF9C → <code>04 13 9C FF FF FF</code>.</div>
 <div class="nota"><div class="rot">Gravar é seguro</div>A gravação vai sempre na cópia que <em>não</em> está em uso. Se faltar energia no meio, a cópia anterior continua lá e o BMS sobe com ela.</div>
@@ -433,7 +433,7 @@
 <h3>Como resetar</h3>
 <p>Pelo depurador: <code>bms.fault.reset_request = 1</code>. Pela CAN: <code>01</code> no ID 0x6F0. O reset limpa as travas <strong>só se a condição já sumiu</strong>; se não sumiu, ele é ignorado e <code>out.reset_refused</code> sobe. Isso é proposital: ninguém consegue "resetar por cima" de uma célula ainda em sobretensão.</p>
 <h3>Como mudar a tabela</h3>
-<p>Cada linha é um <code>X(...)</code>. Para mudar o tempo de confirmação, a trava ou a ação, edito a linha. Para desligar uma falha, ponho <code>0u</code> na coluna EN. Para mudar a prioridade, mudo a linha de lugar. O máximo é 32 falhas, porque a máscara na CAN é de 32 bits.</p>
+<p>Cada linha é um <code>X(...)</code>. Para mudar o tempo de confirmação, a trava ou a ação, é só editar a linha. Para desligar uma falha, colocar <code>0u</code> na coluna EN. Para mudar a prioridade, trocar a linha de lugar. O máximo é 32 falhas, porque a máscara na CAN é de 32 bits.</p>
 <div class="arq">/*  ID                EN  SET_MS CLR_MS LATCH ACAO     TEXTO */
 X(PACK_OVERCURRENT, 1u, 500u,  0u,    1u,   FA_TRIP, "Corrente do pack acima do limite") \</div>
 
@@ -447,7 +447,7 @@ X(PACK_OVERCURRENT, 1u, 500u,  0u,    1u,   FA_TRIP, "Corrente do pack acima do 
 <li>Se o NTC de placa passar de 75 °C, o PWM vai caindo; a 90 °C corta aquela CSC; religa abaixo de 85 °C.</li>
 <li>Durante a medição de tensão o balanceamento é pausado (PBOFF), para a queda no resistor não falsear a leitura.</li>
 </ol>
-<p>Se não está balanceando, olho <code>bms.bal.block</code>; cada bit é um motivo:</p>
+<p>Se não está balanceando, olhar <code>bms.bal.block</code>; cada bit é um motivo:</p>
 <table><thead><tr><td>Bit</td><td>Motivo</td><td>O que fazer</td></tr></thead><tbody>
 <tr><td class="id">0x01</td><td>Desabilitado</td><td>CAN <code>03 01</code> ou <code>bal.enable = 1</code>.</td></tr>
 <tr><td class="id">0x02</td><td>Falha ativa</td><td>Ver <code>fault.active_list</code>.</td></tr>
@@ -466,13 +466,13 @@ X(PACK_OVERCURRENT, 1u, 500u,  0u,    1u,   FA_TRIP, "Corrente do pack acima do 
 <tr><td>0 V</td><td>GND comum com a Nucleo</td></tr>
 <tr><td>Saída</td><td>Divisor 10k/20k → buffer → PA0</td></tr>
 </tbody></table>
-<p>A seta do sensor aponta no sentido da <strong>descarga</strong>. Se a corrente aparecer com o sinal trocado, mudo <code>CFG_CURRENT_SIGN</code> para <code>(-1)</code>.</p>
+<p>A seta do sensor aponta no sentido da <strong>descarga</strong>. Se a corrente aparecer com o sinal trocado, é só mudar <code>CFG_CURRENT_SIGN</code> para <code>(-1)</code>.</p>
 <h3>Zero automático</h3>
 <p>O zero do sensor pode variar ±20 mV de fábrica <span class="cit">[HO, p. 7]</span>, o que daria ±3,75 A de erro. Por isso, no boot (contatores abertos, corrente zero) o firmware tira a média de 64 amostras e usa como zero. Se o resultado cair fora de ±40 mV do nominal, ele desconfia (pode ter reiniciado com corrente passando) e fica com o nominal; nesse caso <code>cur.zeroed = 0</code> e aparece o aviso <code>CURRENT_SENSOR</code>. Dá para medir o zero de novo pela CAN (<code>0A</code>) ou pelo depurador (<code>cur.zero_request = 1</code>), <strong>sempre com corrente zero</strong>.</p>
 <h3>Testar só com a Nucleo</h3>
-<p>Sem o sensor, coloco um potenciômetro entre 3V3 e GND com o cursor no A0. Com ~1,67 V a corrente fica perto de zero; girando, <code>cur.ma</code> sobe (descarga) ou desce (carga). Abaixo de ~0,27 V ou acima de ~3,07 V no pino (saída do sensor fora de 0,4–4,6 V), a leitura fica inválida e aparece <code>CURRENT_SENSOR</code>. O pino solto também gera esse aviso.</p>
+<p>Sem o sensor, dá para usar um potenciômetro entre 3V3 e GND com o cursor no A0. Com ~1,67 V a corrente fica perto de zero; girando, <code>cur.ma</code> sobe (descarga) ou desce (carga). Abaixo de ~0,27 V ou acima de ~3,07 V no pino (saída do sensor fora de 0,4–4,6 V), a leitura fica inválida e aparece <code>CURRENT_SENSOR</code>. O pino solto também gera esse aviso.</p>
 <h3>Proteção</h3>
-<p>Se a corrente filtrada passar de <code>cur_dis_max_a</code> (descarga, 105 A) ou de <code>cur_chg_max_a</code> (carga, 25 A) por 500 ms, entra <code>PACK_OVERCURRENT</code> (TRIP, travada). Os 500 ms existem para picos curtos de arrancada não desligarem o carro; quero rever esse tempo quando tiver dados reais de corrente do carro.</p>
+<p>Se a corrente filtrada passar de <code>cur_dis_max_a</code> (descarga, 105 A) ou de <code>cur_chg_max_a</code> (carga, 25 A) por 500 ms, entra <code>PACK_OVERCURRENT</code> (TRIP, travada). Os 500 ms existem para picos curtos de arrancada não desligarem o carro; esse tempo ainda deve ser revisto quando houver dados reais de corrente do carro.</p>
 
 <!-- ======================================================= 11 -->
 <h2 id="s11">11. Mapa CAN</h2>
@@ -520,7 +520,7 @@ X(PACK_OVERCURRENT, 1u, 500u,  0u,    1u,   FA_TRIP, "Corrente do pack acima do 
 <tr><td class="num">7</td><td class="id">COMM_LOSS</td><td>Perda de comunicação com uma CSC</td><td class="sim">sim</td><td class="sim">sim</td></tr>
 <tr><td class="num">8</td><td class="id">OVERCURRENT</td><td>Sobrecorrente do pack</td><td class="nao">não</td><td class="sim">sim</td></tr>
 </tbody></table>
-<p>No hardware, as injeções 6 e 8 são recusadas (<code>test.inject_status = 1</code>): para testar de verdade, desconecto um NTC ou passo corrente pelo sensor. Há três jeitos de injetar:</p>
+<p>No hardware, as injeções 6 e 8 são recusadas (<code>test.inject_status = 1</code>): para testar de verdade, é preciso desconectar um NTC ou passar corrente pelo sensor. Há três jeitos de injetar:</p>
 <ul>
 <li><strong>Botão azul (B1):</strong> cada aperto passa para o próximo tipo (0 → 1 → … → 8 → 0). Não precisa de PC. O tipo ativo aparece em <code>test.inject_name</code>.</li>
 <li><strong>Depurador:</strong> <code>bms.test.inject_req = n</code> (e <code>inject_node</code> para escolher a CSC).</li>
@@ -530,12 +530,12 @@ X(PACK_OVERCURRENT, 1u, 500u,  0u,    1u,   FA_TRIP, "Corrente do pack acima do 
 
 <h3>Roteiro para mostrar na inspeção</h3>
 <ol class="passos">
-<li>Mostro o LED piscando, <code>fault.active_list = "Nenhuma"</code> e a linha de falha em 0 V.</li>
-<li>Aperto o botão uma vez (<code>CELL_OV</code>): o LED fica aceso, a linha vai a 12 V, o SDC abre e <code>top_text</code> mostra "Sobretensao de celula", com o nó e a célula.</li>
-<li>Mando um reset pelo depurador com a falha presente: nada acontece e <code>reset_refused</code> sobe. Isso mostra que o reset não passa por cima de uma falha real.</li>
-<li>Aperto até voltar para <code>NONE</code>: a condição some, o reset automático libera a saída e o LED volta a piscar.</li>
-<li>Repito com <code>CELL_UV</code>, <code>CELL_OT</code> e <code>COMM_LOSS</code>. Para o NTC, tiro o conector de um sensor de célula: em 1 s aparece <code>TEMP_SENSOR</code>.</li>
-<li>Para o fail-safe, aperto o reset da Nucleo ou tiro a alimentação do master: a linha sobe para falha.</li>
+<li>Mostrar o LED piscando, <code>fault.active_list = "Nenhuma"</code> e a linha de falha em 0 V.</li>
+<li>Apertar o botão uma vez (<code>CELL_OV</code>): o LED fica aceso, a linha vai a 12 V, o SDC abre e <code>top_text</code> mostra "Sobretensao de celula", com o nó e a célula.</li>
+<li>Mandar um reset pelo depurador com a falha presente: nada acontece e <code>reset_refused</code> sobe. Isso mostra que o reset não passa por cima de uma falha real.</li>
+<li>Apertar até voltar para <code>NONE</code>: a condição some, o reset automático libera a saída e o LED volta a piscar.</li>
+<li>Repetir com <code>CELL_UV</code>, <code>CELL_OT</code> e <code>COMM_LOSS</code>. Para o NTC, tirar o conector de um sensor de célula: em 1 s aparece <code>TEMP_SENSOR</code>.</li>
+<li>Para o fail-safe, apertar o reset da Nucleo ou tirar a alimentação do master: a linha sobe para falha.</li>
 </ol>
 <h3>Forçar saídas (fora do VEHICLE)</h3>
 <p><code>force_out = 1</code> coloca a saída em falha sem nenhuma condição, para testar o cabeamento até a placa auxiliar. <code>force_out = 2</code> força OK, mas, como <code>CFG_TEST_ALLOW_UNSAFE_FORCE = 0</code>, não apaga uma falha TRIP ativa. <code>force_bal_node</code> + <code>force_bal_mask</code> ligam à mão o balanceamento de canais específicos (para medir a corrente no resistor ou ver o LED do canal); ele também para se houver falha TRIP.</p>
@@ -587,5 +587,5 @@ X(PACK_OVERCURRENT, 1u, 500u,  0u,    1u,   FA_TRIP, "Corrente do pack acima do 
 <li>Firmware 2.0.0, pasta <code>Core/Inc/config/</code> — fonte de todos os valores das tabelas deste guia.</li>
 </ol>
 </main>
-<footer>AMPERA · Guia de uso do BMS · Rev. 1.0 · firmware 2.0.0</footer>
+<footer>AMPERA · Guia de uso do BMS · Rev. 1.1 · firmware 2.0.0</footer>
 </div></body></html>
