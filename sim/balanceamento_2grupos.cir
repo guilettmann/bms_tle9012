@@ -1,0 +1,80 @@
+* BMS AMPERA - dois grupos (S1 e S2) de uma CSC do TLE9012
+* Medicao (R_F, C_F) + balanceamento externo (BSS215P, R_B, C_FB, R_BAL) + fusiveis 0678H1000
+*
+* Como rodar no LTspice: File > Open > balanceamento_2grupos.cir (tipo "Netlists") > Run.
+* Medidas: View > SPICE Error Log.  Curvas: clique nos nos ou use Add Traces.
+*
+* Nos:  CP1, CP2 = positivo de S1 e de S2 na aba (0 = negativo de S1)
+*       T0, T1, T2 = tomadas depois dos fusiveis (T1 e compartilhada por S1 e S2)
+*       U5, U6, U7 = pinos de medicao do TLE9012 (depois do R_F)
+*       G1, G2     = gates (pinos G5 e G6)
+*
+* Sequencia:  0 a 0,5 ms   nada balanceando
+*             0,5 a 1,5 ms so S1 balanceia
+*             1,5 a 3,0 ms S1 e S2 balanceiam juntos
+*             3,0 a 4,0 ms so S2 balanceia
+*             4,0 a 5,0 ms nada balanceando
+
+.param V1=4.2 V2=4.1
+
+* --- grupos 3P: fonte + resistencia interna (20 mOhm por celula / 3) ---
+VS1   CP1x 0    {V1}
+RIN1  CP1x CP1  6.67m
+VS2   CP2x CP1  {V2}
+RIN2  CP2x CP2  6.67m
+
+* --- fusiveis de sensoriamento 0678H1000 (0,21 ohm a frio), um por tomada ---
+RFUS0 0    T0   0.21
+RFUS1 CP1  T1   0.21
+RFUS2 CP2  T2   0.21
+
+* --- medicao: um R_F por tomada, um C_F por grupo, entrada do ADC ~200 kohm ---
+RF0   T0   U5   10
+RF1   T1   U6   10
+RF2   T2   U7   10
+CF1   U6   U5   330n
+CF2   U7   U6   330n
+RADC1 U6   U5   200k
+RADC2 U7   U6   200k
+
+* --- balanceamento do grupo S1 (entre T0 e T1) ---
+* PMOS: drain gate source body
+M1    D1   G1   T1   T1   PBSS215
+RBAL1 D1   T0   9
+RB1   G1   T1   10k
+CISS1 G1   T1   260p
+CFB1  G1   U5   1n
+SW1   G1   U5   CTRL1 0  SWBAL
+VC1   CTRL1 0   PULSE(0 1 0.5m 1u 1u 2.5m 10m)
+
+* --- balanceamento do grupo S2 (entre T1 e T2) ---
+M2    D2   G2   T2   T2   PBSS215
+RBAL2 D2   T1   9
+RB2   G2   T2   10k
+CISS2 G2   T2   260p
+CFB2  G2   U6   1n
+SW2   G2   U6   CTRL2 0  SWBAL
+VC2   CTRL2 0   PULSE(0 1 1.5m 1u 1u 2.5m 10m)
+
+* chave interna do TLE9012 entre Gn e Un (R_on tipico 2,6 ohm)
+.model SWBAL SW(Ron=2.6 Roff=1G Vt=0.5 Vh=0.1)
+* BSS215P simplificado: Vth ~ -0,9 V, ~0,16 ohm com VGS = -4,2 V
+* (trocar pelo modelo SPICE oficial da Infineon, se disponivel)
+.model PBSS215 PMOS(VTO=-0.9 KP=1.85)
+
+.tran 0 5m 0 0.2u
+
+* --- medidas ---
+.meas tran I_S1_so        FIND I(RBAL1)   AT=1m
+.meas tran I_S2_so        FIND I(RBAL2)   AT=3.5m
+.meas tran I_fus_T1_ambos FIND I(RFUS1)   AT=2m
+.meas tran I_fus_T1_soS1  FIND I(RFUS1)   AT=1m
+.meas tran VS1_lida_off   FIND V(U6,U5)   AT=0.4m
+.meas tran VS1_lida_soS1  FIND V(U6,U5)   AT=1m
+.meas tran VS1_lida_ambos FIND V(U6,U5)   AT=2m
+.meas tran VS1_lida_soS2  FIND V(U6,U5)   AT=3.5m
+.meas tran VS2_lida_off   FIND V(U7,U6)   AT=0.4m
+.meas tran VS2_lida_soS1  FIND V(U7,U6)   AT=1m
+.meas tran P_RBAL1        FIND I(RBAL1)*I(RBAL1)*9 AT=1m
+.meas tran t_desliga_S1   WHEN V(G1,T1)=-0.9 RISE=1 TD=3m
+.end

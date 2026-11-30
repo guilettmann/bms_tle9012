@@ -61,7 +61,7 @@
 <div class="faixa">
   <div><h1>Guia de uso do BMS</h1>
   <p class="sub">Como gravar, configurar, parametrizar e testar o firmware do BMS (TLE9012 + STM32G491) nos três modos</p></div>
-  <div class="meta">Guia de uso<br>Rev. 1.1 · firmware 2.0.0<br>30/11/2026</div>
+  <div class="meta">Guia de uso<br>Rev. 1.2 · firmware 2.0.0<br>30/11/2026</div>
 </div>
 <div class="identificacao"><strong>Equipe:</strong> AMPERA &nbsp;•&nbsp; <strong>Autor:</strong> Guilherme Lettmann &nbsp;•&nbsp; <strong>Regulamento:</strong> Formula SAE Rules 2027, Version 1.0</div>
 <main>
@@ -85,7 +85,7 @@
 
 <!-- ======================================================= 1 -->
 <h2 id="s1">1. Sobre este guia</h2>
-<p>Este guia é para quem vai usar o BMS no dia a dia: gravar a placa, mudar um limite, testar uma falha ou mostrar o sistema para o juiz. Ele não explica <em>por que</em> o software foi feito desse jeito (isso está no relatório de estrutura do software); aqui o foco é <strong>como usar</strong>.</p>
+<p>Este guia é para quem vai usar o BMS no dia a dia: gravar a placa, mudar um limite, testar uma falha ou mostrar o sistema para o juiz. Ele não explica <em>por que</em> o software foi feito desse jeito (isso está no <strong>Datasheet do BMS</strong>, que anda junto com este guia e usa os mesmos números); aqui o foco é <strong>como usar</strong>.</p>
 <p>Três combinados valem para o guia todo:</p>
 <ul>
 <li><strong>Temperatura em décimos de grau (dC):</strong> no código e na CAN, <code>550</code> quer dizer 55,0 °C. Assim os limites ficam em número inteiro, sem vírgula.</li>
@@ -580,12 +580,12 @@ X(PACK_OVERCURRENT, 1u, 500u,  0u,    1u,   FA_TRIP, "Corrente do pack acima do 
 <h2 id="s14">14. Referências</h2>
 <ol class="refs">
 <li><strong>[HO]</strong> LEM. <em>Current Transducer HO 50…250-S series</em>, datasheet v7 — sensibilidade, Uref, faixa de medida e tolerância do zero, p. 7.</li>
-<li><strong>[P28A]</strong> Samsung SDI. <em>INR18650-P28A Product Data Sheet</em>, v1.3 — tensões de carga e corte, correntes máximas, p. 1.</li>
+<li><strong>[P28A]</strong> Molicel. <em>INR-18650-P28A Product Data Sheet</em>, v1.3 — tensões de carga e corte, correntes máximas, p. 1.</li>
 <li><strong>[TLE9012 DS]</strong> Infineon. <em>TLE9012DQU Data Sheet</em> — número máximo de CIs na cadeia, p. 1.</li>
 <li><strong>[TLE9012/9015 UM]</strong> Infineon. <em>TLE9012DQU / TLE9015DQU User Manual</em> — registradores usados pelo driver.</li>
-<li>AMPERA. <em>Relatório da estrutura do software do BMS</em> — o porquê de cada decisão de projeto.</li>
+<li><strong>[DATASHEET]</strong> AMPERA. <em>BMS AMPERA — Datasheet</em>, Rev. 3.0 — como cada parte funciona, conformidade com o regulamento e decisões de projeto. <code>docs/relatorio_estrutura_software_bms.pdf</code></li>
 <li>Firmware 2.0.0, pasta <code>Core/Inc/config/</code> — fonte de todos os valores das tabelas deste guia.</li>
 </ol>
 </main>
-<footer>AMPERA · Guia de uso do BMS · Rev. 1.1 · firmware 2.0.0</footer>
+<footer>AMPERA · Guia de uso do BMS · Rev. 1.2 · firmware 2.0.0</footer>
 </div></body></html>

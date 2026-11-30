@@ -1,0 +1,14 @@
+
+# Via-in-pad nos pinos 17 (TMP1) e 21 (PWM0) dos TLE9012: o bolso entre os GNDs 15/19/22 e o pad
+# exposto nao comporta 3 vias de 0,5 mm, e por fora nao ha saida (borda / fileira de R_BAL).
+# Via 0,45/0,3 dentro do pad, epoxy filled & capped (JLC: 0,3/(0,4/0,45) mm em multicamada).
+# Folga ate o pino vizinho ~0,13 mm (JLC aceita 0,09 mm em 6 camadas).
+(rule "via-in-pad TLE9012: tamanho"
+    (constraint via_diameter (min 0.45mm))
+    (constraint annular_width (min 0.075mm))
+    (condition "A.Type == 'Via' && (A.NetName == 'TMP1_*' || A.NetName == 'PWM0_*') && A.intersectsCourtyard('U?')"))
+
+(rule "via-in-pad TLE9012: folga"
+    (constraint clearance (min 0.12mm))
+    (constraint hole_clearance (min 0.15mm))
+    (condition "A.Type == 'Via' && (A.NetName == 'TMP1_*' || A.NetName == 'PWM0_*') && B.memberOfFootprint('U?')"))

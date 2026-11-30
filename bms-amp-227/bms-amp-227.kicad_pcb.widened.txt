@@ -1,0 +1,10 @@
+T12|Top Layer|0.5801
+T12|Top Layer|2.6731
+T27|Bottom Layer|0.3002
+T27|Bottom Layer|0.2847
+T27|Bottom Layer|0.2847
+T27|Bottom Layer|0.2828
+T27|Bottom Layer|0.2828
+T27|Bottom Layer|2.0279
+T27|Bottom Layer|1.2176
+T27|Bottom Layer|2.5030

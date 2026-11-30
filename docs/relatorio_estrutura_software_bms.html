@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BMS AMPERA — Como o projeto foi feito</title>
+<title>BMS AMPERA — Datasheet</title>
 <style>
   :root{
     --azul:#407E93; --azul-esc:#2F5F70; --ciano:#4FC3D6; --texto:#373435; --cinza:#849196;
@@ -67,10 +67,10 @@
 <div class="topo"><img src="logo_ampera.png" alt="AMPERA"></div>
 <div class="faixa">
   <div>
-    <h1>BMS AMPERA &mdash; como o projeto foi feito</h1>
-    <div class="sub">Battery Management System com TLE9012DQU, TLE9015DQU e STM32G491</div>
+    <h1>BMS AMPERA &mdash; Datasheet</h1>
+    <div class="sub">Battery Management System 140S3P com TLE9012DQU, TLE9015DQU e STM32G491 &bull; firmware 2.0.0</div>
   </div>
-  <div class="meta">Documento técnico<br>Rev. 2.0<br>2026-11-09</div>
+  <div class="meta">Datasheet<br>Rev. 3.0<br>2026-11-30</div>
 </div>
 <div class="identificacao">
   <strong>Equipe:</strong> AMPERA &nbsp;&bull;&nbsp; <strong>Autor:</strong> Guilherme Lettmann &nbsp;&bull;&nbsp;
@@ -81,65 +81,105 @@
 <div class="indice">
   <div class="rot">Sumário</div>
   <ol>
-    <li><a href="#s1">Sobre este documento</a></li>
-    <li><a href="#s2">O sistema</a></li>
-    <li><a href="#s3">Por que esses componentes</a></li>
-    <li><a href="#s4">Como organizei o trabalho</a></li>
-    <li><a href="#s5">Montagem da bancada</a></li>
-    <li><a href="#s6">Comunicação com o TLE9012</a></li>
-    <li><a href="#s7">Leitura das tensões</a></li>
-    <li><a href="#s8">Leitura das temperaturas</a></li>
-    <li><a href="#s9">Proteções</a></li>
-    <li><a href="#s10">Shutdown e sinalização</a></li>
-    <li><a href="#s11">Como mostro que funciona</a></li>
-    <li><a href="#s12">Problemas que encontrei</a></li>
-    <li><a href="#s13">Requisitos</a></li>
-    <li><a href="#sHW">Placa slave: ligação do TLE9012</a></li>
-    <li><a href="#s14">Próximos passos</a></li>
-    <li><a href="#s15">Registro de decisões</a></li>
-    <li><a href="#s16">Rastreabilidade</a></li>
-    <li><a href="#s17">Referências</a></li>
-    <li style="list-style:none; margin-left:-16px;"><a href="#sA">A. Apêndice &mdash; configuração do CubeMX</a></li>
+    <li><a href="#s1">Visão geral</a></li>
+    <li><a href="#s2">Características</a></li>
+    <li><a href="#s3">Arquitetura</a></li>
+    <li><a href="#s4">Conformidade com o regulamento</a></li>
+    <li><a href="#s5">Componentes</a></li>
+    <li><a href="#s6">Ligação do master ao transceptor</a></li>
+    <li><a href="#s7">Comunicação com o TLE9012</a></li>
+    <li><a href="#s8">Medição de tensão</a></li>
+    <li><a href="#s9">Medição de temperatura</a></li>
+    <li><a href="#s10">Medição de corrente</a></li>
+    <li><a href="#s11">Proteções e falhas</a></li>
+    <li><a href="#s12">Saída de falha e shutdown</a></li>
+    <li><a href="#s13">Balanceamento</a></li>
+    <li><a href="#s14">Firmware</a></li>
+    <li><a href="#s15">Demonstração na inspeção</a></li>
+    <li><a href="#s16">Placa slave</a></li>
+    <li style="list-style:none; margin-left:-16px;"><a href="#sA">A. Requisitos</a></li>
+    <li style="list-style:none; margin-left:-16px;"><a href="#sB">B. Decisões de projeto</a></li>
+    <li style="list-style:none; margin-left:-16px;"><a href="#sC">C. Origem das informações</a></li>
+    <li style="list-style:none; margin-left:-16px;"><a href="#sD">D. Configuração do CubeMX</a></li>
+    <li style="list-style:none; margin-left:-16px;"><a href="#sR">Referências</a></li>
   </ol>
 </div>
 
 <!-- ===================================================== 1 -->
-<h2 id="s1">1. Sobre este documento</h2>
+<h2 id="s1">1. Visão geral</h2>
 
-<p>Aqui eu conto como desenvolvi o BMS da AMPERA: o que foi feito, em que ordem e por que tomei cada
-decisão. A ideia é que qualquer pessoa da equipe consiga ler do começo ao fim e entender o sistema sem
-abrir o código. O detalhe de cada registrador fica no código e no manual da Infineon; aqui fica o
-raciocínio.</p>
+<p>O BMS da AMPERA cuida da bateria do carro: mede a tensão de cada grupo de células, a temperatura das
+células e a corrente do pack. Se alguma coisa sai da faixa segura, ele leva a linha de falha a 12 V, e a placa
+auxiliar abre o shutdown circuit, que desliga o sistema de tração. Ele também equaliza as células
+(balanceamento) e publica tudo na CAN.</p>
+
+<ul>
+  <li>140 grupos 3P medidos (420 células), com ADC de 16 bits por canal e erro máximo de ±2,8 mV.</li>
+  <li>100 NTCs: 80 colados nas células (38,1% das células) e 20 nas placas, para controlar o calor do balanceamento.</li>
+  <li>Corrente do pack por sensor de efeito Hall de ±375 A, com zero automático.</li>
+  <li>25 falhas com tempo de confirmação, trava e prioridade próprios, mostradas em texto no depurador.</li>
+  <li>Saída de falha fail-safe: micro desligado, travado ou em reset leva a linha a falha.</li>
+  <li>Comunicação isolada em anel: com um fio partido em qualquer ponto, o master ainda alcança todas as CSCs.</li>
+  <li>Balanceamento passivo externo, limitado por potência e pela temperatura de cada placa.</li>
+  <li>Parâmetros na flash, alteráveis pela CAN sem regravar o firmware.</li>
+  <li>Injeção de falha real e modo de simulação, para demonstrar todas as proteções na inspeção.</li>
+</ul>
+
+<div class="nota">
+  <div class="rot">Datasheet e guia de uso</div>
+  Este datasheet diz <strong>o que o BMS faz e como</strong>. O <strong>Guia de uso do BMS</strong> (mesma pasta,
+  mesmo firmware 2.0.0) diz <strong>como operar</strong>: gravar, configurar, mudar parâmetros pela CAN e testar
+  cada falha. Os números dos dois (limites, tempos, IDs da CAN) são os mesmos e vêm dos arquivos
+  <code>cfg_*.h</code> do firmware.
+</div>
 
 <p>Toda informação tirada de datasheet ou do regulamento vem com a fonte ao lado, no formato
-<span class="cit">[documento, seção ou tabela, página]</span>. As siglas dos documentos estão nas
-<a href="#s17">Referências</a>. O que é cálculo meu ou ainda não foi conferido está separado na seção de
-<a href="#s16">Rastreabilidade</a>.</p>
+<span class="cit">[documento, seção ou tabela, página]</span>; as siglas estão nas <a href="#sR">Referências</a>.
+Contas da equipe aparecem como <em>cálculo próprio</em>. O apêndice <a href="#sC">C</a> separa o que foi
+confirmado em documento, o que foi confirmado em bancada e o que ainda não foi verificado.</p>
 
-<h3>Onde o projeto está (novembro de 2026)</h3>
+<!-- ===================================================== 2 -->
+<h2 id="s2">2. Características</h2>
+
 <table>
-<thead><tr><td>Parte</td><td>Situação</td></tr></thead>
+<thead><tr><td>Item</td><td>Valor</td><td>Fonte / observação</td></tr></thead>
 <tbody>
-  <tr><td>Comunicação com o TLE9012 (iso UART)</td><td class="sim">Funcionando em bancada</td></tr>
-  <tr><td>Leitura das 12 tensões de uma CSC</td><td class="sim">Funcionando em bancada</td></tr>
-  <tr><td>Leitura de temperatura por NTC</td><td class="sim">Funcionando em bancada, com 1 canal</td></tr>
-  <tr><td>Proteções de tensão, temperatura e fio aberto</td><td class="sim">Funcionando, com injeção de falha</td></tr>
-  <tr><td>Shutdown com travamento</td><td class="sim">Lógica pronta no firmware</td></tr>
-  <tr><td>Requisitos do projeto e do regulamento</td><td class="sim">Levantados (seção 13)</td></tr>
-  <tr><td>Cadeia completa com 20 CSCs</td><td class="talvez">A fazer</td></tr>
-  <tr><td>Balanceamento</td><td class="talvez">A fazer</td></tr>
-  <tr><td>Luz BMS, lamp check, sinal do TSSI, reset físico, leitura do SDC</td><td class="talvez">A fazer</td></tr>
-  <tr><td>Parâmetros em flash, CAN e bootloader</td><td class="talvez">A fazer (fases 3 e 4)</td></tr>
-  <tr><td>Placa slave própria (1 por módulo)</td><td class="talvez">A fazer</td></tr>
+  <tr><td>Acumulador</td><td>140S3P, 420 células Molicel P28A, 5 módulos de 28S3P</td><td>Seção 3</td></tr>
+  <tr><td>Tensão máxima do pack</td><td>588 V (140 &times; 4,2 V)</td><td>Limite de 600 V <span class="cit">[FSAE, EV.3.3.2, p. 93]</span></td></tr>
+  <tr><td>Tensão máxima do módulo</td><td>117,6 V (28 &times; 4,2 V)</td><td>Limite de 120 V <span class="cit">[FSAE, EV.5.1.1, p. 96]</span></td></tr>
+  <tr><td>CSCs (TLE9012DQU)</td><td>20 (4 por slave, 5 slaves), 7 grupos cada nos canais 5 a 11</td><td>Seção 16</td></tr>
+  <tr><td>Medição de tensão</td><td>ADC delta-sigma de 16 bits por canal</td><td><span class="cit">[DS12, Features, p. 1]</span></td></tr>
+  <tr><td>Erro de tensão</td><td>±2,8 mV no pior caso (3,6 a 4,3 V, &minus;40 a 150 °C, fim de vida); ±2,6 mV de 1 a 3,6 V</td><td><span class="cit">[DS12, PRQ-607/608, p. 30]</span></td></tr>
+  <tr><td>Ciclo de tensão</td><td>100 ms, todas as células medidas ao mesmo tempo</td><td>Seção 8</td></tr>
+  <tr><td>Termistores</td><td>80 de célula (Eaton, 10 kΩ ±1%) + 20 de placa (Bourns, 10 kΩ ±3%)</td><td><span class="cit">[NTC, Tab. 1, p. 1; NTC2, p. 1&ndash;2]</span></td></tr>
+  <tr><td>Ciclo de temperatura</td><td>500 ms</td><td>Seção 9</td></tr>
+  <tr><td>Sensor de corrente</td><td>LEM HO 150-S, ±375 A, 5,333 mV/A, lido a cada 10 ms</td><td><span class="cit">[HO, p. 7]</span></td></tr>
+  <tr><td>Balanceamento</td><td>Passivo externo, ~0,44 A por grupo, até 1,5 W por CSC (padrão)</td><td>Seção 13</td></tr>
+  <tr><td>Comunicação interna</td><td>iso UART 2 Mbit/s em anel, transformador entre módulos (1000 VDC de trabalho)</td><td><span class="cit">[DS15, PRQ-723, p. 17; TRAFO, folha 2]</span></td></tr>
+  <tr><td>CAN</td><td>500 kbit/s; dados em 0x600&ndash;0x6FE, comandos em 0x6F0 e resposta em 0x6F1</td><td>Seção 14</td></tr>
+  <tr><td>Saída de falha</td><td>Linha: 0 V = OK, 12 V = falha; trava até reset</td><td>Seção 12</td></tr>
+  <tr><td>Watchdog do micro</td><td>~500 ms</td><td>Seção 12</td></tr>
+  <tr><td>Microcontrolador</td><td>STM32G491RE, Cortex-M4 a 170 MHz</td><td>Seção 5</td></tr>
 </tbody>
 </table>
 
-<!-- ===================================================== 2 -->
-<h2 id="s2">2. O sistema</h2>
+<h3>Limites padrão</h3>
+<table>
+<thead><tr><td>Grandeza</td><td class="num">Dispara</td><td class="num">Volta</td><td>Referência</td></tr></thead>
+<tbody>
+  <tr><td>Sobretensão de célula</td><td class="num">4190 mV</td><td class="num">3990 mV</td><td>Carga até 4,2 V <span class="cit">[P28A, p. 1]</span></td></tr>
+  <tr><td>Subtensão de célula</td><td class="num">2550 mV</td><td class="num">2750 mV</td><td>Descarga até 2,5 V <span class="cit">[P28A, p. 1]</span></td></tr>
+  <tr><td>Sobretemperatura de célula</td><td class="num">55,0 °C</td><td class="num">50,0 °C</td><td>Até 60 °C <span class="cit">[P28A, p. 1; FSAE, EV.8.5.2, p. 108]</span></td></tr>
+  <tr><td>Subtemperatura de célula (opcional)</td><td class="num">0,0 °C</td><td class="num">5,0 °C</td><td>Carga a partir de 0 °C <span class="cit">[P28A, p. 1]</span></td></tr>
+  <tr><td>Corrente de descarga</td><td class="num">105 A</td><td class="num">&mdash;</td><td>35 A por célula &times; 3 <span class="cit">[P28A, p. 1]</span></td></tr>
+  <tr><td>Corrente de carga</td><td class="num">25 A</td><td class="num">&mdash;</td><td>8,4 A por célula &times; 3 <span class="cit">[P28A, p. 1]</span></td></tr>
+  <tr><td>Placa da CSC (balanceamento)</td><td class="num">90,0 °C</td><td class="num">85,0 °C</td><td>Reduz o PWM a partir de 75 °C</td></tr>
+</tbody>
+</table>
+<p>Todos esses limites são parâmetros: podem ser mudados pela CAN dentro de uma faixa segura (guia de uso, seção 7).</p>
 
-<p>O BMS cuida da bateria do carro. Ele mede a tensão de cada célula e a temperatura do pack, e, se
-alguma coisa sai da faixa segura, abre o shutdown circuit e desliga o sistema de tração. Também é ele
-que equaliza as células (balanceamento) e informa o resto do carro pela CAN.</p>
+<!-- ===================================================== 3 -->
+<h2 id="s3">3. Arquitetura</h2>
 
 <p>O sistema tem duas partes:</p>
 <ul>
@@ -169,7 +209,7 @@ transformador (entre módulos). O STM32 só enxerga uma UART comum.</p>
 que suporta esse modo <span class="cit">[DS15, p. 1 e 16]</span>. Com um fio partido em qualquer ponto, o master
 ainda chega a todos os nós, falando por um lado com os de baixo do corte e pelo outro com os de cima
 (PoB e PoT ao mesmo tempo) <span class="cit">[DS15, p. 16]</span>.</p>
-<p>Dentro de cada slave, numero as CSCs de 0 a 3, de baixo para cima, igual ao sufixo dos nets no esquemático. Na
+<p>Dentro de cada slave, as CSCs são numeradas de 0 a 3, de baixo para cima, igual ao sufixo dos nets no esquemático. Na
 cadeia, os nós vão de 1 a 20, na ordem em que a mensagem passa saindo pela porta IFL do TLE9015.</p>
 
 <table>
@@ -177,12 +217,12 @@ cadeia, os nós vão de 1 a 20, na ordem em que a mensagem passa saindo pela por
 <tbody>
   <tr><td>Arranjo do acumulador</td><td>140S3P, 420 células</td><td>Decisão da equipe</td></tr>
   <tr><td>Módulos</td><td>5 &times; 28S3P</td><td>Limite de 120 V por módulo <span class="cit">[FSAE, EV.5.1.1, p. 96]</span></td></tr>
-  <tr><td>Tensão máxima do módulo</td><td>28 &times; 4,2 V = 117,6 V</td><td>Cálculo meu</td></tr>
+  <tr><td>Tensão máxima do módulo</td><td>28 &times; 4,2 V = 117,6 V</td><td>Cálculo próprio</td></tr>
   <tr><td>Tensão máxima do pack</td><td>140 &times; 4,2 V = 588 V</td><td>Limite de 600 V <span class="cit">[FSAE, EV.3.3.2, p. 93]</span></td></tr>
-  <tr><td>Slaves</td><td>1 por módulo, 5 no total</td><td>Decisão (D27)</td></tr>
-  <tr><td>CSCs</td><td>4 por slave, 20 no total</td><td>Decisão (seção 13.2)</td></tr>
+  <tr><td>Slaves</td><td>1 por módulo, 5 no total</td><td>D27</td></tr>
+  <tr><td>CSCs</td><td>4 por slave, 20 no total</td><td>Decisão (apêndice A.2)</td></tr>
   <tr><td>Grupos 3P por CSC</td><td>7</td><td>28 grupos &divide; 4 CSCs</td></tr>
-  <tr><td>Termistores</td><td>16 de célula por módulo (80 no pack, 38,1% das células) + 4 de placa por slave (20 no pack)</td><td>Todos os canais de NTC (seção 13.2)</td></tr>
+  <tr><td>Termistores</td><td>16 de célula por módulo (80 no pack, 38,1% das células) + 4 de placa por slave (20 no pack)</td><td>Todos os canais de NTC (apêndice A.2)</td></tr>
 </tbody>
 </table>
 
@@ -190,11 +230,66 @@ cadeia, os nós vão de 1 a 20, na ordem em que a mensagem passa saindo pela por
 <span class="cit">[FSAE, EV.5.1.1, p. 96]</span>. Com 4,2 V por célula, cabem no máximo 28 em série
 (117,6 V); 29 já daria 121,8 V. Cinco módulos somam então no máximo 140S.</p>
 
-<!-- ===================================================== 3 -->
-<h2 id="s3">3. Por que esses componentes</h2>
+<!-- ===================================================== 4 -->
+<h2 id="s4">4. Conformidade com o regulamento</h2>
+
+<p>A tabela junta as regras que tocam o BMS e mostra como cada uma é atendida. A lista completa, com os 108
+requisitos e a forma de verificar cada um, está no <a href="#sA">apêndice A</a>.</p>
 
 <table>
-<thead><tr><td>Componente</td><td>O que faz</td><td>Por que escolhi</td></tr></thead>
+<thead><tr><td>Regra</td><td>O que pede</td><td>Como o BMS atende</td></tr></thead>
+<tbody>
+  <tr><td class="id">EV.8.3.1</td><td>Monitorar tensão e temperatura com o TS ativo e durante a carga <span class="cit">[FSAE, p. 107]</span></td>
+      <td>O mesmo firmware roda nos dois casos: tensão a cada 100 ms, temperatura a cada 500 ms.</td></tr>
+  <tr><td class="id">EV.8.4.1</td><td>Medir a tensão de cada célula; células em paralelo direto contam como uma <span class="cit">[FSAE, p. 107]</span></td>
+      <td>Um canal do TLE9012 por grupo 3P: 140 canais no pack (seção 8).</td></tr>
+  <tr><td class="id">EV.8.4.2</td><td>Tensão dentro dos limites do datasheet da célula, considerando a exatidão <span class="cit">[FSAE, p. 107]</span></td>
+      <td>Dispara em 4190 e 2550 mV, contra 4,2 e 2,5 V da P28A <span class="cit">[P28A, p. 1]</span>. O erro máximo do TLE9012 é
+      ±2,8 mV <span class="cit">[DS12, PRQ-608, p. 30]</span>, menor que as margens de 10 e 50 mV. O balanceamento é pausado
+      durante a medida, então a queda nos fusíveis e filtros não entra na leitura.</td></tr>
+  <tr><td class="id">EV.8.4.3</td><td>Proteção contra sobrecorrente em todo fio de tensão, junto à aba, com tensão nominal &ge; a do módulo <span class="cit">[FSAE, p. 107]</span></td>
+      <td>Fusível Bel 0678H1000-02 de 125 VDC (&ge; 117,6 V) em cada fio, na placa de fusíveis junto ao barramento (seção 16).</td></tr>
+  <tr><td class="id">EV.8.5.2<br>IN.2.2.3</td><td>Temperatura abaixo do limite da célula e de 60 °C, considerando a exatidão; sem tolerância na inspeção <span class="cit">[FSAE, p. 108; p. 115]</span></td>
+      <td>A P28A vai até 60 °C <span class="cit">[P28A, p. 1]</span>. O firmware dispara em 55 °C, deixando 5 °C para a exatidão
+      do conjunto NTC + CI (seção 11).</td></tr>
+  <tr><td class="id">EV.8.5.5</td><td>Temperatura de pelo menos 20% das células, bem distribuídas <span class="cit">[FSAE, p. 108]</span></td>
+      <td>16 NTCs de célula por módulo, cada um em duas células: 38,1% (apêndice A.2).</td></tr>
+  <tr><td class="id">EV.8.3.4a</td><td>Detectar tensão fora da faixa <span class="cit">[FSAE, p. 107]</span></td>
+      <td>Falhas <code>CELL_OV</code> e <code>CELL_UV</code>, detectadas pelo próprio TLE9012.</td></tr>
+  <tr><td class="id">EV.8.3.4b</td><td>Detectar fusível de sensoriamento aberto <span class="cit">[FSAE, p. 107]</span></td>
+      <td>Diagnóstico de fio aberto do TLE9012: falha <code>OPEN_WIRE</code>.</td></tr>
+  <tr><td class="id">EV.8.3.4c</td><td>Detectar temperatura fora da faixa <span class="cit">[FSAE, p. 107]</span></td>
+      <td><code>CELL_OT</code> no firmware, <code>TEMP_HW_OT</code> no CI como reserva e <code>CELL_UT</code> opcional.</td></tr>
+  <tr><td class="id">EV.8.3.4d</td><td>Detectar medida ausente ou interrompida <span class="cit">[FSAE, p. 107]</span></td>
+      <td><code>COMM_LOSS</code>, <code>DATA_STALE</code> (tensão com mais de 300 ms) e <code>TEMP_SENSOR</code> (NTC aberto, em curto ou sem leitura).
+      Toda medida tem validade e idade.</td></tr>
+  <tr><td class="id">EV.8.3.4e</td><td>Detectar falha no próprio BMS <span class="cit">[FSAE, p. 107]</span></td>
+      <td>Erros internos do TLE9012 (<code>IC_*</code>), configuração relida que não confere (<code>CHAIN_CONFIG</code>), watchdog do micro e
+      saída fail-safe (seção 12).</td></tr>
+  <tr><td class="id">EV.8.3.5a<br>EV.8.2.3</td><td>Abrir o shutdown circuit e só liberar com reset manual <span class="cit">[FSAE, p. 107; p. 106]</span></td>
+      <td>Toda falha grave leva a linha a 12 V e trava. O reset é ignorado enquanto a condição existir. A placa auxiliar abre o
+      SDC e tem trava própria, com reset manual.</td></tr>
+  <tr><td class="id">EV.8.1.4<br>EV.8.1.5</td><td>Parte do BMS normalmente aberta e independente do IMD e do BSPD <span class="cit">[FSAE, p. 106]</span></td>
+      <td>Canal próprio do BMS na placa auxiliar, com relé normalmente aberto.</td></tr>
+  <tr><td class="id">EV.8.3.5b<br>EV.8.3.6&ndash;7</td><td>Luz BMS vermelha e TSSI acesos até o reset; lamp check <span class="cit">[FSAE, p. 107]</span></td>
+      <td>A placa auxiliar exporta o estado travado do BMS para a placa dos indicadores.</td></tr>
+  <tr><td class="id">EV.8.3.3</td><td>Sem balanceamento com o shutdown circuit aberto <span class="cit">[FSAE, p. 107]</span></td>
+      <td>O balanceamento para em qualquer falha grave. Com a entrada de leitura do SDC ligada (<code>CFG_SDC_IN</code>), também para
+      quando o SDC abre por outro motivo (seção 13).</td></tr>
+  <tr><td class="id">EV.8.3.2</td><td>Isolação galvânica entre módulos <span class="cit">[FSAE, p. 107]</span></td>
+      <td>Transformador Pulse HM2108NL na entrada de cada slave e no master (seção 16).</td></tr>
+  <tr><td class="id">EV.9.3.1<br>EV.9.4.1</td><td>BMS no Charging Shutdown Circuit; abrir em falha durante a carga <span class="cit">[FSAE, p. 111]</span></td>
+      <td>A mesma linha de falha comanda o circuito de carga.</td></tr>
+  <tr><td class="id">EV.8.1.7</td><td>Demonstrar todas as funções na inspeção <span class="cit">[FSAE, p. 106]</span></td>
+      <td>Injeção de falha real por botão, depurador ou CAN; falhas mostradas em texto (seção 15).</td></tr>
+</tbody>
+</table>
+
+<!-- ===================================================== 5 -->
+<h2 id="s5">5. Componentes</h2>
+
+<table>
+<thead><tr><td>Componente</td><td>O que faz</td><td>Por que esse</td></tr></thead>
 <tbody>
   <tr><td class="id">TLE9012DQU</td><td>Mede as células e os termistores de uma CSC</td>
       <td>Mede até 12 células em série com um ADC de 16 bits por célula, tem 5 canais de NTC, balanceamento
@@ -204,14 +299,14 @@ cadeia, os nós vão de 1 a 20, na ordem em que a mensagem passa saindo pela por
       <td>Converte UART comum em iso UART e é o par natural do TLE9012
       <span class="cit">[DS15, Features, p. 1]</span>.</td></tr>
   <tr><td class="id">STM32G491RE</td><td>Master: roda o firmware</td>
-      <td>Eu já tinha a NUCLEO-G491RE. Tem Cortex-M4 a 170 MHz, DMA e FDCAN, que é o que o projeto precisa.</td></tr>
+      <td>A equipe já tinha a NUCLEO-G491RE. Tem Cortex-M4 a 170 MHz, DMA e FDCAN, que é o que o projeto precisa.</td></tr>
 </tbody>
 </table>
 
-<p><strong>Alternativas que considerei.</strong> O STM32G474 seria equivalente para este uso: só tem
-HRTIM a mais, que não uso. Também pensei no AURIX TC375, que tem lockstep e ASIL-D, mas adiei: gravar a
+<p><strong>Alternativas consideradas.</strong> O STM32G474 seria equivalente para este uso: só tem
+HRTIM a mais, que o BMS não usa. O AURIX TC375, que tem lockstep e ASIL-D, ficou para depois: gravar a
 flash do AURIX é bem mais complicado, o que encareceria o bootloader sem ganho nenhum agora. Para não
-fechar essa porta, escrevi o driver do TLE9012 sem nenhuma chamada de HAL (seção 6). Se um dia o BMS
+fechar essa porta, o driver do TLE9012 foi escrito sem nenhuma chamada de HAL (seção 7). Se um dia o BMS
 for para o AURIX, só a camada de transporte muda.</p>
 
 <p><strong>Bare-metal, sem RTOS.</strong> O firmware é um laço periódico: mede, confere, sinaliza. Um
@@ -219,33 +314,12 @@ RTOS não traria ganho e acrescentaria uma camada a mais para depurar.</p>
 
 <p><strong>Depuração pelo Live Expressions, sem <code>printf</code>.</strong> O Live Expressions do
 STM32CubeIDE mostra as variáveis ao vivo sem parar o programa e sem gastar uma UART. Por isso todo o
-estado do firmware fica organizado em structs fáceis de abrir no depurador (seção 11).</p>
+estado do firmware fica numa variável só, aberta por assunto no depurador (seção 15).</p>
 
-<!-- ===================================================== 4 -->
-<h2 id="s4">4. Como organizei o trabalho</h2>
+<!-- ===================================================== 6 -->
+<h2 id="s6">6. Ligação do master ao transceptor</h2>
 
-<p>Dividi o projeto em quatro fases, cada uma testável sozinha em bancada:</p>
-
-<table>
-<thead><tr><td>Fase</td><td>O que entrega</td><td>Situação</td></tr></thead>
-<tbody>
-  <tr><td class="num">1</td><td>Falar com o TLE9012 e ler as 12 tensões</td><td class="sim">Concluída</td></tr>
-  <tr><td class="num">2</td><td>Temperatura, proteções, shutdown e balanceamento</td><td class="talvez">Falta o balanceamento</td></tr>
-  <tr><td class="num">3</td><td>Cadeia completa, parâmetros em flash e CAN</td><td class="talvez">A fazer</td></tr>
-  <tr><td class="num">4</td><td>Bootloader pela CAN</td><td class="talvez">A fazer</td></tr>
-</tbody>
-</table>
-
-<p><strong>O bootloader ficou para o fim de propósito.</strong> Ele é conveniência de manutenção (atualizar
-o firmware sem abrir o carro), não condição para competir. Até lá eu gravo e depuro pelo ST-Link
-normalmente. Quando ele entrar, a aplicação só muda de endereço na flash (de <code>0x08000000</code> para
-<code>0x08004000</code>) e o ST-Link continua funcionando.</p>
-
-<!-- ===================================================== 5 -->
-<h2 id="s5">5. Montagem da bancada</h2>
-
-<p>Toda a fase 1 e a fase 2 foram feitas com os kits de avaliação da Infineon, antes de existir qualquer
-placa própria:</p>
+<p>O master é uma NUCLEO-G491RE ligada ao TLE9015. Em bancada, o firmware é validado com os kits de avaliação da Infineon:</p>
 
 <table>
 <thead><tr><td>Placa</td><td>Papel</td></tr></thead>
@@ -268,7 +342,7 @@ placa própria:</p>
   <tr><td>PB0 da Nucleo</td><td><code>nSleep</code> do TLE9015</td><td>Mantém o transceiver acordado</td></tr>
   <tr><td>Conector HS do TLE9015</td><td>Conector L P / L N da CSC</td><td>A ligação é cruzada (ver abaixo)</td></tr>
   <tr><td>Bateria de 12 V</td><td><code>VS</code> / <code>U12P</code> da CSC</td><td>Faixa de 4,75 a 60 V <span class="cit">[DS12, PRQ-518/519, p. 12]</span></td></tr>
-  <tr><td>PB1 da Nucleo</td><td>MOSFET do shutdown</td><td>Seção 10</td></tr>
+  <tr><td>PB1 da Nucleo</td><td>Linha de falha (placa auxiliar)</td><td>Seção 12</td></tr>
 </tbody>
 </table>
 
@@ -277,8 +351,7 @@ placa própria:</p>
   O TLE9015 tem duas alimentações: <code>VS</code> para o CI e <code>VIO</code> só para a interface UART.
   Com o <code>VIO</code> solto, o datasheet é claro: abaixo de 2,2 a 2,76 V a <em>UART interface is
   deactivated</em> <span class="cit">[DS15, Fig. 4, p. 11; PRQ-546, p. 12]</span>. O sintoma é traiçoeiro:
-  o transceiver continua vivo do lado da iso UART e surdo do lado do STM32, e o sistema só voltava quando
-  eu desplugava e replugava o cabo. Não é firmware. Liguei o <code>VIO</code> no 3V3 da Nucleo e resolveu.
+  o transceiver continua vivo do lado da iso UART e surdo do lado do STM32, e o sistema só volta desplugando e replugando o cabo. Não é firmware: o <code>VIO</code> vai no 3V3 da Nucleo.
 </div>
 
 <div class="nota">
@@ -289,13 +362,12 @@ placa própria:</p>
   bottom</em> do datasheet <span class="cit">[DS15, seç. 6.1, p. 16]</span>.
 </div>
 
-<!-- ===================================================== 6 -->
-<h2 id="s6">6. Comunicação com o TLE9012</h2>
+<!-- ===================================================== 7 -->
+<h2 id="s7">7. Comunicação com o TLE9012</h2>
 
 <h3>Parâmetros da UART</h3>
 <p><strong>2 Mbit/s, 8 bits, sem paridade, 1 stop bit, bit mais significativo primeiro.</strong> O TLE9015
-aceita de 0,97 a 3 Mbit/s, com 2 Mbit/s típico <span class="cit">[DS15, PRQ-723, p. 17]</span>. Errei isso
-no começo: usei 115200, que é a velocidade de um terminal serial comum, e nada respondia.</p>
+aceita de 0,97 a 3 Mbit/s, com 2 Mbit/s típico <span class="cit">[DS15, PRQ-723, p. 17]</span>. Atenção: 115200, a velocidade de um terminal serial comum, não funciona.</p>
 
 <p>Três escolhas saíram desses parâmetros:</p>
 <ul>
@@ -303,7 +375,7 @@ no começo: usei 115200, que é a velocidade de um terminal serial comum, e nada
       de volta tudo o que transmite (o eco). O driver descarta o eco antes de ler a resposta.</li>
   <li><strong>MSB primeiro, em hardware.</strong> A UART comum manda o bit menos significativo primeiro; o
       TLE9012 espera o contrário. O USART do STM32 tem um bit de configuração para isso
-      (<em>MSB First</em>), então não preciso inverter bits por software.</li>
+      (<em>MSB First</em>), então não é preciso inverter bits por software.</li>
   <li><strong>DMA na transmissão e na recepção.</strong> A 2 Mbit/s cada byte dura 5 µs, e os bytes de uma
       mensagem precisam sair colados. Por isso a transmissão vai por DMA, e a recepção fica num DMA circular
       que nunca para de ouvir, para não perder a resposta que chega logo depois do eco.</li>
@@ -324,8 +396,8 @@ no começo: usei 115200, que é a velocidade de um terminal serial comum, e nada
 <p>São dois CRCs. O <strong>CRC8</strong> protege as mensagens e segue o SAE-J1850
 (polinômio <code>z⁸+z⁴+z³+z²+1</code>, valor inicial <code>FF</code>, XOR final <code>FF</code>)
 <span class="cit">[UM, seç. 3.1.1, p. 51]</span>. O <strong>CRC3</strong> protege o byte de confirmação da
-escrita; ele não está explicado no manual, e tirei da biblioteca de referência
-<span class="cit">[LIB]</span>. Os dois foram confirmados em bancada. Calculo bit a bit, sem tabela: a
+escrita; ele não está explicado no manual, e vem da biblioteca de referência
+<span class="cit">[LIB]</span>. Os dois foram confirmados em bancada. O cálculo é bit a bit, sem tabela: a
 mensagem tem no máximo 5 bytes, e a conta leva menos de 1 µs.</p>
 
 <h3>Inicialização da cadeia</h3>
@@ -342,7 +414,7 @@ mensagem tem no máximo 5 bytes, e a conta leva menos de 1 µs.</p>
   <div class="rot">O watchdog derruba o link sem aviso</div>
   Se o contador <code>WD_CNT</code> chega a zero, o TLE9012 dorme e volta para <code>NODE_ID = 0</code>
   <span class="cit">[UM, seç. 3.1, p. 49]</span>. Daí em diante toda mensagem dá timeout, sem nenhum outro
-  sintoma. Em bancada, a leitura funcionava por um tempo e parava. O firmware recarrega o watchdog a cada
+  sintoma. O sintoma em bancada: a leitura funciona por um tempo e para. O firmware recarrega o watchdog a cada
   ciclo de medição.
 </div>
 
@@ -357,50 +429,49 @@ receber e esperar. Assim o driver (mensagens, CRC, registradores, conversões) n
 microcontrolador. Trocar de MCU, ou testar o driver no PC com respostas simuladas, exige reescrever só
 essas três funções.</p>
 
-<!-- ===================================================== 7 -->
-<h2 id="s7">7. Leitura das tensões</h2>
+<!-- ===================================================== 8 -->
+<h2 id="s8">8. Medição de tensão</h2>
 
-<p>A cada ciclo, o firmware:</p>
+<p>A cada ciclo de 100 ms, o firmware:</p>
 <ol>
-  <li>Manda o TLE9012 converter as 12 células.</li>
+  <li>Manda todos os TLE9012 converterem ao mesmo tempo, com um comando só (broadcast).</li>
   <li>Espera o fim da conversão olhando o bit <code>PCVM_START</code>, que o próprio CI zera quando termina
       <span class="cit">[UM, MEAS_CTRL, p. 91]</span>. É melhor que esperar um tempo fixo: a leitura sai
       assim que fica pronta, e uma conversão que não termina vira erro, em vez de dado lido cedo demais.</li>
-  <li>Lê as 12 tensões de uma vez, por <strong>multiread</strong>.</li>
+  <li>Lê as tensões de cada CSC de uma vez, por <strong>multiread</strong>.</li>
   <li>Converte: <code>V = 5 V &times; RESULT / 2¹⁶</code> <span class="cit">[UM, seç. 3.4.1, p. 57; DS12, PRQ-623, p. 26]</span>.</li>
 </ol>
 
 <p><strong>Multiread.</strong> Em vez de 12 leituras separadas, um comando só devolve todas as células
 <span class="cit">[UM, Tab. 27, p. 62; seç. 4.36&ndash;4.37, p. 104&ndash;105]</span>. A resposta tem 64 bytes:
 4 de eco e 12 blocos de 5 bytes, da célula 11 para a 0. O manual não descreve o formato dessa resposta;
-descobri olhando a rajada em bancada.</p>
+ele foi levantado olhando a rajada em bancada.</p>
 
 <div class="aviso">
   <div class="rot">Falta verificar a ordem das células</div>
   O manual diz que o multiread devolve da célula 11 para a 0 <span class="cit">[UM, MULTI_READ_CFG, p. 105]</span>.
   Com o divisor resistivo, todas as células leem igual, então não dá para saber se a ordem está certa.
-  Preciso confirmar com uma fonte desbalanceada antes de confiar. Se estiver errada, a proteção atua na
+  Falta confirmar com uma fonte desbalanceada. Se estiver errada, a proteção atua na
   célula errada justamente quando o pack desbalanceia.
 </div>
 
-<p><strong>Toda medição tem validade e idade.</strong> Na primeira versão, quando a leitura falhava, a
-tensão antiga continuava na tela como se fosse atual: desliguei a CSC e a tela seguia mostrando 1056 mV.
-Num BMS esse é o pior defeito possível, porque ele decide em cima de um dado velho achando que é novo. Hoje
+<p><strong>Toda medição tem validade e idade.</strong> Sem isso, quando a leitura falha, a tensão antiga fica na
+tela como se fosse atual (em bancada, uma CSC desligada continuava mostrando 1056 mV). Num BMS esse é o pior
+defeito possível, porque ele decide em cima de um dado velho achando que é novo. Por isso
 a leitura carrega uma marca de validade e a idade em milissegundos, e nenhuma proteção usa tensão
 inválida.</p>
 
-<p><strong>Resultado em bancada:</strong> com 12,67 V no divisor, as 12 células leram 1056 mV cada
-(12,67 V &divide; 12), de forma contínua. Isso validou de uma vez a velocidade, a ordem dos bits, as
+<p><strong>Validação em bancada:</strong> com 12,67 V no divisor, as 12 células leram 1056 mV cada
+(12,67 V &divide; 12), de forma contínua. Isso valida de uma vez a velocidade, a ordem dos bits, as
 mensagens, os CRCs, o endereçamento e a fórmula de conversão.</p>
 
-<!-- ===================================================== 8 -->
-<h2 id="s8">8. Leitura das temperaturas</h2>
+<!-- ===================================================== 9 -->
+<h2 id="s9">9. Medição de temperatura</h2>
 
 <p>Cada TLE9012 mede até 5 termistores (NTC). A temperatura não é disparada como a tensão: o próprio CI
 mede em segundo plano, num ciclo automático chamado <em>round robin</em>, até dois termistores por volta
-<span class="cit">[UM, seç. 3.2.4, p. 54]</span>. Liguei o round robin ao watchdog (<code>RR_SYNC</code>):
-cada recarga do watchdog reinicia o ciclo <span class="cit">[UM, RR_CONFIG, p. 70]</span>. Como eu já recarrego
-o watchdog a cada 100 ms, ganhei o agendamento da temperatura de graça, sem usar timer.</p>
+<span class="cit">[UM, seç. 3.2.4, p. 54]</span>. O round robin fica ligado ao watchdog (<code>RR_SYNC</code>):
+cada recarga do watchdog reinicia o ciclo <span class="cit">[UM, RR_CONFIG, p. 70]</span>. Como o watchdog já é recarregado a cada 100 ms, o agendamento da temperatura sai de graça, sem usar timer. O firmware lê os NTCs a cada 500 ms.</p>
 
 <p>O CI entrega um número bruto (<code>RESULT</code>) e a corrente usada na medição (<code>INTC</code>).
 A resistência do NTC sai da fórmula do manual <span class="cit">[UM, seç. 3.4.2, p. 58]</span>:</p>
@@ -410,21 +481,19 @@ feita com inteiros, sem ponto flutuante e sem erro de arredondamento.</p>
 
 <div class="regra">
   <div class="rot">A armadilha que mais custou tempo: I_NTC não é INTC</div>
-  São dois campos de nome parecido. <code>TEMP_CONF.I_NTC</code> é a corrente que eu configuro para a
+  São dois campos de nome parecido. <code>TEMP_CONF.I_NTC</code> é a corrente configurada para a
   <strong>comparação de sobretemperatura</strong> <span class="cit">[UM, TEMP_CONF, p. 67]</span>.
   <code>EXT_TEMP.INTC</code> é a corrente que o CI usou na <strong>medição</strong>. O <code>RESULT</code>
-  muda 4 vezes a cada nível de corrente. Eu tinha configurado um nível e o CI media em outro, e a
-  sobretemperatura disparava com o NTC a 24 °C. <strong>Os dois têm que ser iguais.</strong> Só descobri
-  depois de três hipóteses erradas, quando li o registrador cru (<code>0x2244</code>). A lição: ler o
-  valor bruto antes de teorizar.
+  muda 4 vezes a cada nível de corrente. Com um nível configurado e o CI medindo em outro, a
+  sobretemperatura dispara com o NTC a 24 °C. <strong>Os dois têm que ser iguais.</strong> Na bancada, a causa só apareceu lendo o registrador cru (<code>0x2244</code>): vale ler o valor bruto antes de teorizar.
 </div>
 
 <div class="aviso">
   <div class="rot">A placa de avaliação tem resistores nos canais de NTC</div>
-  Medi cerca de 5,2 kΩ nos cinco canais. O NTC fica em paralelo com eles, e um NTC de 10 kΩ lia 3,5 kΩ.
+  Os cinco canais medem cerca de 5,2 kΩ. O NTC fica em paralelo com eles, e um NTC de 10 kΩ lia 3,5 kΩ.
   O esquemático da placa explica: são os resistores R109 a R113, de 5,1 kΩ, ligados aos canais por
   jumpers de solda (X40 a X44) que vêm fechados de fábrica <span class="cit">[SCH, folha 3]</span>. Para ler o
-  NTC limpo basta abrir o jumper do canal. Enquanto isso, o firmware compensa o paralelo, mas é um
+  NTC limpo basta abrir o jumper do canal. No modo de bancada, o firmware compensa o paralelo, mas é um
   paliativo: o erro cresce no frio, e acima de 90% do valor do resistor o canal é marcado como inválido.
   Na placa própria esses resistores não existem.
 </div>
@@ -433,7 +502,7 @@ feita com inteiros, sem ponto flutuante e sem erro de arredondamento.</p>
 primeiro; um canal ativo sem termistor acusa erro de <em>pull-down</em>, que aparece como falha de
 temperatura <span class="cit">[UM, EXT_TEMP, p. 97]</span>. Pino de termistor sem uso vai ao GND por um
 pull-down de mais de 10 kΩ <span class="cit">[DS12, seç. 2.2, p. 7]</span>. O manual manda ligar direto ao GND
-<span class="cit">[UM, seç. 2.1.6.1, p. 26]</span>, mas sigo o datasheet, que é mais novo (2023 contra 2022) e
+<span class="cit">[UM, seç. 2.1.6.1, p. 26]</span>, mas o projeto segue o datasheet, que é mais novo (2023 contra 2022) e
 mantém a opção de usar o canal como entrada analógica. O mesmo vale para os GPIO0/1 sem uso: o datasheet
 manda ao GND direto <span class="cit">[DS12, p. 8]</span>, o manual por 33 kΩ.</p>
 
@@ -441,335 +510,259 @@ manda ao GND direto <span class="cit">[DS12, p. 8]</span>, o manual por 33 kΩ.<
 reais, porque as fontes de corrente e os filtros ainda estão assentando. O firmware espera 500 ms
 (cinco voltas do round robin) e só então limpa as falhas.</p>
 
-<!-- ===================================================== 9 -->
-<h2 id="s9">9. Proteções</h2>
+<!-- ===================================================== 10 -->
+<h2 id="s10">10. Medição de corrente</h2>
+
+<p>A corrente do pack é medida por um <strong>LEM HO 150-S</strong>, de efeito Hall, abraçando o cabo do pack. A saída
+é 2,5 V com corrente zero e varia 5,333 mV/A, de 0,5 a 4,5 V em ±375 A <span class="cit">[HO, p. 7]</span>. Ela serve
+para proteger as células contra sobrecorrente e é a base para contar carga.</p>
+
+<div class="arq">LEM HO 150-S ── divisor 10k/20k (×2/3) ── buffer ── PA0 (ADC1, 12 bits)
+   0,5 … 4,5 V                     0,33 … 3,0 V no ADC; zero em ~1,67 V; ~0,23 A por LSB</div>
+<p>Os valores no ADC são cálculo próprio. O ADC roda em modo contínuo com <em>oversampling</em> ×16, e o DMA enche um
+buffer circular sem usar o processador. A cada 10 ms o firmware tira a média do buffer, converte para corrente e passa
+num filtro com constante de tempo de ~80 ms. Corrente positiva é descarga.</p>
+
+<ul>
+  <li><strong>Zero automático.</strong> O zero do sensor pode variar ±20 mV de fábrica <span class="cit">[HO, p. 7]</span>,
+      o que daria ±3,75 A de erro. No boot, com os contatores abertos, o firmware mede 64 amostras e usa a média como zero.
+      Se o valor sair de ±40 mV do nominal (o micro pode ter reiniciado com corrente passando), ele fica com os 2,5 V
+      nominais e avisa com <code>CURRENT_SENSOR</code>.</li>
+  <li><strong>Leitura inválida.</strong> Saída do sensor fora de 0,4 a 4,6 V (sensor sem alimentação, cabo solto ou
+      EEPROM do sensor em erro, que força 0 V <span class="cit">[HO, nota 2, p. 7]</span>) gera <code>CURRENT_SENSOR</code>.</li>
+  <li><strong>Sobrecorrente.</strong> Acima de 105 A de descarga ou 25 A de carga por 500 ms, entra
+      <code>PACK_OVERCURRENT</code>, que abre o shutdown. Os 500 ms evitam que um pico curto de arrancada desligue o carro.</li>
+  <li><strong>Carga contada.</strong> O firmware integra a corrente em mAh desde o boot.</li>
+  <li>A saída de sobrecorrente do próprio sensor (OCD) não é usada: o limite é decidido pelo BMS.</li>
+</ul>
+<div class="nota"><div class="rot">Referência do ADC</div>A conversão usa o 3,3 V nominal da placa como referência.
+O erro do regulador (~1 a 2%) entra no ganho, mas não no zero, que é medido no boot. Medir o 3V3 e ajustar
+<code>CFG_CURRENT_VDDA_MV</code> elimina esse erro.</div>
+
+<!-- ===================================================== 11 -->
+<h2 id="s11">11. Proteções e falhas</h2>
 
 <table>
-<thead><tr><td>Proteção</td><td>Quem detecta</td><td>Dispara em</td><td>Volta quando</td></tr></thead>
+<thead><tr><td>Proteção</td><td>Quem detecta</td><td>Dispara</td><td>Volta</td><td>Ação</td></tr></thead>
 <tbody>
-  <tr><td>Sobretensão</td><td>TLE9012</td><td>Limiar da célula</td><td>200 mV abaixo do limiar</td></tr>
-  <tr><td>Subtensão</td><td>TLE9012</td><td>Limiar da célula</td><td>200 mV acima do limiar</td></tr>
-  <tr><td>Sobretemperatura</td><td>TLE9012</td><td>60 °C (provisório)</td><td>55 °C</td></tr>
-  <tr><td>Subtemperatura</td><td>Firmware</td><td>5 °C</td><td>&mdash;</td></tr>
-  <tr><td>Fio de célula aberto</td><td>TLE9012</td><td>&mdash;</td><td>Sem histerese</td></tr>
-  <tr><td>NTC aberto ou em curto</td><td>TLE9012</td><td>&mdash;</td><td>Sem histerese</td></tr>
-  <tr><td>Perda de comunicação ou dado velho</td><td>Firmware</td><td>Timeout</td><td>Cadeia volta</td></tr>
+  <tr><td>Sobretensão</td><td>TLE9012</td><td>4190 mV</td><td>200 mV abaixo</td><td class="nao">Abre o SDC</td></tr>
+  <tr><td>Subtensão</td><td>TLE9012</td><td>2550 mV</td><td>200 mV acima</td><td class="nao">Abre o SDC</td></tr>
+  <tr><td>Sobretemperatura de célula</td><td>Firmware</td><td>55 °C</td><td>50 °C</td><td class="nao">Abre o SDC</td></tr>
+  <tr><td>Sobretemperatura (reserva)</td><td>TLE9012</td><td>90 °C no NTC de placa (~79 °C nos de célula)</td><td>&mdash;</td><td class="nao">Abre o SDC</td></tr>
+  <tr><td>Subtemperatura (desligada por padrão)</td><td>Firmware</td><td>0 °C</td><td>5 °C</td><td class="nao">Abre o SDC</td></tr>
+  <tr><td>Fio de célula aberto</td><td>TLE9012</td><td>200 ms fora da janela</td><td>&mdash;</td><td class="nao">Abre o SDC</td></tr>
+  <tr><td>NTC aberto, em curto ou sem leitura</td><td>Firmware</td><td>1 s</td><td>&mdash;</td><td class="nao">Abre o SDC</td></tr>
+  <tr><td>Perda de comunicação ou dado velho</td><td>Firmware</td><td>3 erros seguidos ou 300 ms</td><td>&mdash;</td><td class="nao">Abre o SDC</td></tr>
+  <tr><td>Erro interno do TLE9012</td><td>TLE9012</td><td>Na hora</td><td>&mdash;</td><td class="nao">Abre o SDC</td></tr>
+  <tr><td>Sobrecorrente do pack</td><td>Firmware</td><td>105 A / 25 A por 500 ms</td><td>&mdash;</td><td class="nao">Abre o SDC</td></tr>
+  <tr><td>Placa da CSC quente</td><td>Firmware</td><td>90 °C</td><td>85 °C</td><td class="talvez">Corta o balanceamento</td></tr>
+  <tr><td>Desbalanceamento</td><td>Firmware</td><td>100 mV por 5 s</td><td>5 s</td><td class="sim">Só avisa</td></tr>
 </tbody>
 </table>
 
-<p><strong>Por que a maioria fica no TLE9012.</strong> O que o próprio CI detecta continua valendo mesmo se o
-firmware travar. A subtemperatura é a exceção: o TLE9012 só tem limiar para o lado quente
-<span class="cit">[UM, TEMP_CONF, p. 67]</span>, então ela roda no STM32 e depende dele estar vivo. Ela também
-não é exigida pelo regulamento e fica desligada enquanto não houver termistor na bancada.</p>
+<p><strong>Tensão no CI, temperatura de célula no firmware.</strong> O que o próprio TLE9012 detecta continua valendo mesmo
+se o firmware travar, por isso sobretensão, subtensão e fio aberto ficam nele. A temperatura é diferente: o CI tem um
+limiar só, comparado nos 5 canais <span class="cit">[UM, TEMP_CONF, p. 67]</span>, mas a CSC mistura NTC de placa e NTCs de
+célula, com curvas e limites diferentes. Então a proteção de célula roda no firmware, canal por canal, e o limiar do CI
+fica na temperatura de corte da placa, como último recurso que vale até com o firmware travado.</p>
 
-<p><strong>Por que histerese.</strong> Os indicadores de sub e sobretensão do TLE9012 ficam ligados até o
-firmware apagá-los <span class="cit">[UM, seç. 4.1, p. 61; CELL_UV, p. 77]</span>, então quem decide quando a
-falha acaba sou eu. Se eu apagasse assim que a tensão voltasse a cruzar o limiar, uma célula parada em
-cima dele ficaria entrando e saindo de falha sem parar. Então:</p>
+<p><strong>Histerese.</strong> Os indicadores de sub e sobretensão do TLE9012 ficam ligados até o firmware apagá-los
+<span class="cit">[UM, seç. 4.1, p. 61; CELL_UV, p. 77]</span>, então é o firmware que decide quando a falha acaba. Sem
+histerese, uma célula parada em cima do limiar ficaria entrando e saindo de falha sem parar. Por isso:</p>
 <ul>
   <li>a falha <strong>sempre dispara no limiar exato</strong>; a histerese só atrasa a volta;</li>
   <li>a falha só é apagada com <strong>leitura válida</strong>;</li>
   <li>cada célula sai da falha <strong>sozinha</strong>, sem apagar a das outras;</li>
-  <li>além dos bits por célula, apago também o <strong>bit-resumo</strong> no registrador geral de
-      diagnóstico. Sem isso, a falha antiga continuava aparecendo para sempre (aconteceu em bancada).</li>
+  <li>o <strong>bit-resumo</strong> do registrador geral de diagnóstico é apagado junto; sem isso, uma falha antiga continua
+      aparecendo para sempre.</li>
 </ul>
+
+<h3>Gerenciador de falhas</h3>
+<p>As 25 falhas ficam numa tabela só (<code>cfg_fault.h</code>). Cada linha define:</p>
+<ul>
+  <li><strong>tempo de confirmação</strong>: quanto a condição precisa durar para virar falha (0 a 1000 ms);</li>
+  <li><strong>tempo de limpeza</strong>: quanto precisa ficar ausente para sair, se a falha não for travada;</li>
+  <li><strong>trava</strong>: se só sai com reset;</li>
+  <li><strong>ação</strong>: <span class="nao">TRIP</span> abre o SDC e corta o balanceamento; <span class="talvez">BAL_OFF</span> só corta o
+      balanceamento; <span class="sim">WARN</span> só avisa;</li>
+  <li><strong>prioridade</strong>: a ordem da tabela. Quando há mais de uma falha, a de cima é a principal. Perda de comunicação vem
+      primeiro, porque sem dado nenhuma outra proteção vale.</li>
+</ul>
+<p>As falhas não travam antes do primeiro ciclo completo e válido; assim, o "ainda não há medida" da partida não
+exige reset manual. A saída fica em falha nesse período mesmo assim. A tabela completa, com os tempos de cada falha, está
+no guia de uso (seção 8).</p>
 
 <div class="regra">
-  <div class="rot">O limiar de sobretemperatura ainda não está conforme</div>
+  <div class="rot">Exatidão da temperatura</div>
   O regulamento pede temperatura abaixo de 60 °C <strong>considerando a exatidão da medição</strong>
   <span class="cit">[FSAE, EV.8.5.2, p. 108]</span>, e a inspeção não dá tolerância
-  <span class="cit">[FSAE, IN.2.2.3, p. 115]</span>. Disparar em 60 °C exatos não atende. O limiar final
-  depende da exatidão do conjunto NTC + CI, que ainda vou levantar. Com o NTC escolhido (seção 14) e sem o
-  resistor de 5,1 kΩ da placa de avaliação, 60 °C corresponde a <code>RESULT</code> &asymp; 423 e 55 °C a &asymp; 503;
-  os valores atuais do firmware (292 e 327) só valiam com aquele resistor em paralelo.
+  <span class="cit">[FSAE, IN.2.2.3, p. 115]</span>. O limiar de 55 °C deixa 5 °C para a exatidão do conjunto NTC + CI.
+  O valor final sai do levantamento dessa exatidão e muda por parâmetro, sem regravar.
 </div>
 
-<p><strong>Uma falha de cada vez na tela.</strong> O firmware mostra a falha mais grave numa variável do tipo
-<code>enum</code>, que o depurador exibe pelo nome. A ordem é de gravidade: perda de comunicação vem
-primeiro (sem dado, nenhuma outra proteção vale), depois dado velho, sobretensão, subtensão,
-sobretemperatura e as demais. Junto vão o nó e a célula afetados.</p>
+<!-- ===================================================== 12 -->
+<h2 id="s12">12. Saída de falha e shutdown</h2>
 
-<!-- ===================================================== 10 -->
-<h2 id="s10">10. Shutdown e sinalização</h2>
-
-<p>Um pino do STM32 (PB1) aciona o MOSFET que abre e fecha o shutdown circuit do carro.</p>
-
-<ul>
-  <li><strong>Nível alto fecha, nível baixo abre.</strong> Com um resistor de pull-down externo, se o
-      STM32 estiver desligado, em reset ou travado com o pino solto, o circuito fica aberto. Se fosse ao
-      contrário, um MCU morto liberaria o carro. O firmware põe o pino em baixo antes mesmo de configurá-lo
-      como saída.</li>
-  <li><strong>O shutdown trava aberto.</strong> Depois de abrir por falha, ele não fecha sozinho quando a
-      falha some. Só volta com uma ação de reset, que é ignorada enquanto houver falha ativa. O regulamento
-      exige reset manual, feito por uma pessoa junto ao carro <span class="cit">[FSAE, EV.8.2.3, p. 106]</span>,
-      então no carro isso vira um botão físico.</li>
-  <li><strong>Modo onda quadrada (opcional).</strong> Com o pino em nível fixo, um firmware travado
-      continua segurando o circuito fechado. No modo <code>BMS_SHUTDOWN_TOGGLE</code>, o pino fica
-      pulsando enquanto está tudo bem, e um diodo com RC só mantém o MOSFET ligado enquanto houver pulsos.
-      Se o MCU travar, os pulsos param e o circuito abre sozinho. Isso cobre a "falha no próprio BMS" que
-      o regulamento pede <span class="cit">[FSAE, EV.8.3.4e, p. 107]</span>.</li>
-  <li><strong>Caminho de erro por hardware.</strong> Habilitei todas as falhas para gerar o sinal de erro do
-      TLE9012 (EMM), que sobe pela iso UART até o pino de erro do TLE9015, sem passar pelo firmware
-      <span class="cit">[UM, FAULT_MASK, p. 72]</span>.</li>
-</ul>
-
-<p><strong>LED de bancada (LD2):</strong> piscando a 5 Hz significa vivo e sem falha; aceso fixo, falha
-ativa; apagado, firmware travado. Escolhi o pisca para indicar saúde porque, se apagado significasse
-"tudo bem", um firmware travado pareceria normal.</p>
-
-<!-- ===================================================== 11 -->
-<h2 id="s11">11. Como mostro que funciona</h2>
-
-<p>O regulamento exige demonstrar as funções do BMS na inspeção técnica
-<span class="cit">[FSAE, EV.8.1.7, p. 106]</span>. Para isso o firmware tem seis modos de injeção de
-falha, escolhidos pelo botão azul da Nucleo, sem precisar de depurador:</p>
+<p>O BMS não abre o shutdown circuit diretamente: ele comanda uma <strong>linha de falha</strong> que vai para a placa
+auxiliar, e é a auxiliar que tem o relé do BMS no SDC, a trava em hardware e o reset manual.</p>
 
 <table>
-<thead><tr><td>Modo</td><td>Como a falha é criada</td></tr></thead>
+<thead><tr><td>Linha de falha</td><td>Significa</td></tr></thead>
 <tbody>
-  <tr><td class="id">UNDERVOLTAGE</td><td>Limiar de subtensão movido para cima da tensão medida</td></tr>
-  <tr><td class="id">OVERVOLTAGE</td><td>Limiar de sobretensão movido para baixo da tensão medida</td></tr>
-  <tr><td class="id">OVERTEMP</td><td>Limiar de sobretemperatura movido para baixo da temperatura medida</td></tr>
-  <tr><td class="id">OPEN_LOAD</td><td>Diagnóstico de fio aberto religado com o divisor resistivo</td></tr>
-  <tr><td class="id">COMM_LOSS</td><td>TLE9012 mandado dormir</td></tr>
-  <tr><td class="id">UNDERTEMP</td><td>Limiar de firmware movido para cima da temperatura medida</td></tr>
+  <tr><td>0 V</td><td>BMS OK</td></tr>
+  <tr><td>12 V</td><td>Falha</td></tr>
 </tbody>
 </table>
+
+<ul>
+  <li><strong>Fail-safe.</strong> O pull-up de 10 kΩ para 12 V fica na auxiliar. No master, um transistor de dreno aberto
+      puxa a linha para 0 V <strong>só enquanto está tudo OK</strong>. Micro desligado, em reset ou travado desliga o
+      transistor, a linha sobe e a auxiliar vê falha. Um BMS morto nunca parece OK.</li>
+  <li><strong>Nasce em falha.</strong> O pino PB1 começa no nível de falha (configurado no CubeMX), então o boot nunca passa
+      por "OK". Em bancada, sem o transistor, o PB1 em nível alto é a falha.</li>
+  <li><strong>Trava.</strong> Depois de qualquer falha grave, a saída só volta com reset. O reset é ignorado enquanto a
+      condição ainda existir e fica contado em <code>bms.out.reset_refused</code>. O regulamento exige reset manual
+      <span class="cit">[FSAE, EV.8.2.3, p. 106]</span>, que fica na placa auxiliar; o firmware também aceita reset pela
+      CAN, pelo depurador e por uma entrada física prevista (<code>CFG_RESET_IN</code>).</li>
+  <li><strong>Watchdog do micro.</strong> O watchdog independente do STM32 reinicia o micro se o laço principal parar por
+      ~500 ms. Durante o reset a linha vai a falha, e a falha <code>MCU_RESET</code> fica registrada.</li>
+  <li><strong>Caminho de erro por hardware.</strong> Todas as falhas do TLE9012 geram o sinal de erro (EMM), que sobe pela
+      iso UART até o pino de erro do TLE9015 sem passar pelo firmware <span class="cit">[UM, FAULT_MASK, p. 72]</span>.</li>
+</ul>
+
+<p><strong>LED do master (LD2):</strong> piscando = vivo e sem falha; aceso fixo = falha; parado = firmware travado. Piscar
+para indicar saúde garante que um firmware travado não pareça normal. Cada CSC também tem o seu LED (seção 16).</p>
+
+<!-- ===================================================== 13 -->
+<h2 id="s13">13. Balanceamento</h2>
+
+<p>O balanceamento é passivo e externo: em cada grupo, um PMOS liga um resistor de ~9 Ω em paralelo com o grupo e
+descarrega ~0,44 A. O hardware está na seção 16; aqui fica a lógica do firmware.</p>
+<ol>
+  <li><strong>Quando pode.</strong> Só balanceia com o balanceamento habilitado, sem falha que corte o balanceamento, com medida
+      válida, com a célula mínima acima de 3,3 V e, se a entrada do SDC estiver ligada, com o SDC fechado
+      <span class="cit">[FSAE, EV.8.3.3, p. 107]</span>.</li>
+  <li><strong>Quem entra.</strong> O alvo é a célula mínima do pack. Entra todo grupo mais de 20 mV acima dela; sai quando
+      chega a 5 mV.</li>
+  <li><strong>Quanto.</strong> Por CSC, no máximo 7 grupos e 1,5 W; se passar, o firmware reduz o PWM, de 100% a 12,5%.</li>
+  <li><strong>Temperatura da placa.</strong> Acima de 75 °C no NTC de placa o PWM cai em linha reta; a 90 °C a CSC para e
+      só volta abaixo de 85 °C. NTC de placa sem leitura válida também para a CSC.</li>
+  <li><strong>Medida limpa.</strong> Durante a medida de tensão o balanceamento é pausado, para a queda no resistor não
+      falsear a leitura.</li>
+</ol>
+<p>Todos esses valores são parâmetros. O motivo de um bloqueio aparece em <code>bms.bal.block</code> (guia de uso, seção 9).</p>
+
+<!-- ===================================================== 14 -->
+<h2 id="s14">14. Firmware</h2>
+
+<p>Bare-metal, sem RTOS: um laço de 100 ms (medir, proteger, balancear, sinalizar) e um laço rápido de 10 ms
+(corrente e CAN). O <code>main.c</code> gerado pelo CubeMX só chama <code>bms_app_init()</code> e
+<code>bms_app_step()</code>.</p>
+
+<div class="arq">Core/
+  Inc/config/   cfg_mode.h  cfg_board.h  cfg_timing.h  cfg_chain.h  cfg_cell.h  cfg_temp.h
+                cfg_balance.h  cfg_current.h  cfg_fault.h  cfg_can.h  cfg_params.h  cfg_test.h
+  drivers/      tle9012 (mensagens, registradores, conversões; sem HAL), CRC8, CRC32
+  port/         o que toca o hardware: iso UART, ADC, CAN, flash, watchdog, GPIO,
+                modelo de simulação
+  app/          medida, temperatura, corrente, proteção, falhas, balanceamento,
+                saída, testes, CAN, parâmetros</div>
+
+<ul>
+  <li><strong>Configuração num lugar só.</strong> Todo número ajustável está num <code>cfg_*.h</code>, um arquivo por assunto.
+      O compilador recusa configuração incoerente: UV acima de OV, retorno acima do disparo, mais de 38 CSCs, limite de
+      corrente acima da faixa do sensor.</li>
+  <li><strong>Tabelas únicas.</strong> Falhas e parâmetros são escritos uma vez, uma linha cada; dessa linha saem o nome, o
+      texto, os tempos, a faixa e o ID da CAN. Uma falha nova é uma linha nova.</li>
+  <li><strong>Periféricos no CubeMX.</strong> Pinos, ADC, DMA, CAN e watchdog são configurados só no <code>.ioc</code>; o
+      firmware usa o que o CubeMX gera e confere a configuração ao iniciar. Regenerar o código não apaga nada do BMS.</li>
+  <li><strong>Estado numa variável.</strong> Tudo o que o BMS sabe está em <code>bms</code>, aberta por assunto no Live
+      Expressions do CubeIDE, sem parar o programa e sem <code>printf</code>.</li>
+</ul>
+
+<h3>Modos</h3>
+<table>
+<thead><tr><td>Modo</td><td>Para que serve</td><td>O que muda</td></tr></thead>
+<tbody>
+  <tr><td class="id">VEHICLE</td><td>Carro</td><td>20 CSCs; testes que poderiam esconder uma falha (forçar saída, forçar balanceamento) ficam fora do binário; comandos de teste pela CAN bloqueados.</td></tr>
+  <tr><td class="id">BENCH_EVAL</td><td>Bancada com a placa de avaliação da Infineon</td><td>1 CSC, 12 "células" no divisor, limites de 2000/500 mV, fio aberto desligado, compensação do resistor de 5,1 kΩ dos NTCs.</td></tr>
+  <tr><td class="id">SIMULATION</td><td>Só a Nucleo</td><td>A iso UART é trocada por um modelo de 20 TLE9012 que responde como os reais, inclusive com falhas; a CAN fica em loopback.</td></tr>
+</tbody>
+</table>
+<p>O resto é igual nos três modos, para que o que foi testado em bancada seja o que roda no carro.</p>
+
+<h3>Parâmetros</h3>
+<p>Os 24 limites mais usados (tensão, temperatura, balanceamento, corrente) ficam na flash em <strong>duas cópias com CRC32</strong>.
+A gravação vai sempre na cópia que não está em uso; se faltar energia no meio, a outra continua válida. Se as duas
+estiverem ruins, o BMS usa os valores do <code>cfg_*.h</code> e avisa com <code>PARAMS_DEFAULT</code>. Cada parâmetro tem
+faixa própria, e o BMS recusa um conjunto incoerente (por exemplo, UV acima de OV).</p>
+
+<h3>CAN</h3>
+<table>
+<thead><tr><td>ID</td><td>Período</td><td>Conteúdo</td></tr></thead>
+<tbody>
+  <tr><td class="id">0x600</td><td>100 ms</td><td>Estado: linha de falha, trava, falha principal, nó e célula, modo</td></tr>
+  <tr><td class="id">0x601</td><td>100 ms</td><td>Tensão do pack, célula mínima e máxima</td></tr>
+  <tr><td class="id">0x602</td><td>500 ms</td><td>Temperatura máxima e mínima de célula, temperatura máxima de placa</td></tr>
+  <tr><td class="id">0x603</td><td>500 ms</td><td>Máscaras de falhas ativas e travadas</td></tr>
+  <tr><td class="id">0x604</td><td>500 ms</td><td>Balanceamento: grupos ligados, alvo, potência</td></tr>
+  <tr><td class="id">0x605</td><td>100 ms</td><td>Corrente do pack</td></tr>
+  <tr><td class="id">0x610 / 0x611</td><td>rodízio</td><td>Todas as tensões e todas as temperaturas, três por quadro</td></tr>
+  <tr><td class="id">0x6FE</td><td>1 s</td><td>Versão do firmware e modo</td></tr>
+  <tr><td class="id">0x6F0 / 0x6F1</td><td>sob demanda</td><td>Comandos (reset, parâmetros, testes) e resposta</td></tr>
+</tbody>
+</table>
+<p>O formato byte a byte de cada quadro e de cada comando está no guia de uso (seção 11).</p>
+
+<!-- ===================================================== 15 -->
+<h2 id="s15">15. Demonstração na inspeção</h2>
+
+<p>O regulamento exige demonstrar todas as funções do shutdown circuit na inspeção técnica
+<span class="cit">[FSAE, EV.8.1.7, p. 106]</span>. Para isso o firmware cria falhas de verdade, sem precisar de nada além da
+própria placa:</p>
+
+<table>
+<thead><tr><td>Injeção</td><td>Como a falha é criada</td></tr></thead>
+<tbody>
+  <tr><td class="id">CELL_OV</td><td>Limiar de sobretensão do CI movido para baixo da tensão medida</td></tr>
+  <tr><td class="id">CELL_UV</td><td>Limiar de subtensão do CI movido para cima da tensão medida</td></tr>
+  <tr><td class="id">CELL_OT</td><td>Limiar de sobretemperatura movido para baixo da temperatura medida</td></tr>
+  <tr><td class="id">CELL_UT</td><td>Limiar de subtemperatura movido para cima da temperatura medida</td></tr>
+  <tr><td class="id">COMM_LOSS</td><td>Uma CSC é mandada dormir de verdade; a comunicação cai e a recuperação automática é exercitada junto</td></tr>
+  <tr><td class="id">OPEN_WIRE</td><td>Na bancada, o diagnóstico de fio aberto é religado e o divisor resistivo o faz disparar; com células reais, desconectando um fio de tensão</td></tr>
+  <tr><td class="id">TEMP_SENSOR, OVERCURRENT</td><td>Injetadas só no modo de simulação; no carro, tirando um NTC ou passando corrente pelo sensor</td></tr>
+</tbody>
+</table>
+<p>A injeção é escolhida pelo botão azul da Nucleo (cada aperto passa para a próxima), pelo depurador ou pela CAN.</p>
 
 <div class="decisao">
   <div class="rot">Decisão</div>
   <div class="peca">A falha é criada de verdade, não fingida</div>
-  <p>Nenhum modo escreve direto no registrador de falha. Cada um cria uma condição que o TLE9012 detecta
-  pelo caminho normal, então os registradores, o shutdown e o LED reagem como numa falha real. Fingir a
-  falha acenderia o LED sem provar nada, e não resistiria a um avaliador pedindo para ver o
-  registrador.</p>
+  <p>Nenhuma injeção escreve direto no registrador de falha. Cada uma cria uma condição que o TLE9012 ou o firmware
+  detecta pelo caminho normal, então o debounce, a trava, a linha de falha e o LED reagem como numa falha real. Fingir a
+  falha acenderia o LED sem provar nada, e não resistiria a um avaliador pedindo para ver o registrador.</p>
 </div>
 
-<h3>O que abrir no Live Expressions</h3>
-<p>Todo o estado está em seis structs. No depurador, cada assunto vira uma expressão só:</p>
+<h3>O que o avaliador vê</h3>
+<p>No Live Expressions, a falha aparece <strong>em texto</strong>, não em número:</p>
 <table>
-<thead><tr><td>Struct</td><td>O que mostra</td></tr></thead>
+<thead><tr><td>Campo</td><td>Exemplo</td></tr></thead>
 <tbody>
-  <tr><td class="id">link</td><td>Estado da cadeia e da comunicação</td></tr>
-  <tr><td class="id">meas</td><td>Tensões, mínima, máxima, validade e idade</td></tr>
-  <tr><td class="id">temp</td><td>Temperaturas, valores brutos e diagnóstico</td></tr>
-  <tr class="destaque"><td class="id">fault</td><td>Falha ativa, nó, célula e os limiares em uso, em mV e °C</td></tr>
-  <tr><td class="id">sim</td><td>Modo de injeção de falha</td></tr>
-  <tr><td class="id">shutdown</td><td>Estado do circuito, causa e travamento</td></tr>
+  <tr><td class="id">bms.fault.top_name</td><td><code>CELL_OV</code></td></tr>
+  <tr><td class="id">bms.fault.top_text</td><td>"Sobretensao de celula"</td></tr>
+  <tr><td class="id">bms.fault.top_node / top_index</td><td>CSC e célula onde aconteceu</td></tr>
+  <tr><td class="id">bms.fault.active_list</td><td>"CELL_OV, CELL_DELTA" (todas as ativas)</td></tr>
+  <tr><td class="id">bms.out.cause_text</td><td>Qual falha travou a saída</td></tr>
+  <tr><td class="id">bms.chain.thr</td><td>Os limiares em uso, que se movem durante a injeção</td></tr>
 </tbody>
 </table>
-<p>Os limiares ficam dentro de <code>fault</code>, em graus e milivolts, ao lado da medição. Assim o
-avaliador vê limiar, medida e veredito numa tela só, e na injeção de falha vê o limiar se mover.</p>
+<p>Assim o avaliador vê o limiar, a medida e o veredito numa tela só. O roteiro passo a passo está no guia de uso
+(seção 12).</p>
 
-<div class="nota">
-  <div class="rot">Comandos pelo depurador</div>
-  <code>fault.clear_request = 1</code> apaga falhas travadas no CI &nbsp;&bull;&nbsp;
-  <code>shutdown.reset_request = 1</code> destrava o shutdown &nbsp;&bull;&nbsp;
-  <code>sim.request = N</code> injeta a falha N &nbsp;&bull;&nbsp;
-  <code>fault.ut_enabled = 1</code> liga a subtemperatura
-</div>
+<!-- ===================================================== 16 -->
+<h2 id="s16">16. Placa slave</h2>
 
-<!-- ===================================================== 12 -->
-<h2 id="s12">12. Problemas que encontrei</h2>
-
-<p>Nenhum destes é óbvio na documentação, e vários dão sintomas que apontam para o lugar errado.</p>
-
-<table>
-<thead><tr><td>Sintoma</td><td>Causa</td><td>O que resolveu</td></tr></thead>
-<tbody>
-  <tr><td>Nada respondia</td><td>UART a 115200</td><td>2 Mbit/s <span class="cit">[DS15, PRQ-723, p. 17]</span></td></tr>
-  <tr><td>Sem resposta com a velocidade certa</td><td>Transceiver ligado lado L com lado L</td><td>Ligação cruzada, HS &rarr; L P/L N</td></tr>
-  <tr><td>Só voltava replugando o cabo</td><td><code>VIO</code> do TLE9015 solto</td><td><code>VIO</code> no 3V3 <span class="cit">[DS15, Fig. 4, p. 11]</span></td></tr>
-  <tr><td>Lia por um tempo e parava</td><td>Watchdog do TLE9012 expirava</td><td>Recarga a cada ciclo <span class="cit">[UM, p. 49]</span></td></tr>
-  <tr><td>Reinicialização falhava para sempre</td><td>CI guardava o endereço antigo</td><td>Reset por <code>SLEEP_REG_RESET</code> <span class="cit">[UM, p. 59]</span></td></tr>
-  <tr><td>Tensão congelada com a CSC desligada</td><td>Erro não invalidava a leitura</td><td>Validade e idade em toda medição</td></tr>
-  <tr><td>Sobretemperatura a 24 °C</td><td><code>I_NTC</code> diferente de <code>INTC</code></td><td>Usar a mesma corrente nos dois</td></tr>
-  <tr><td>NTC de 10 kΩ lendo 3,5 kΩ</td><td>Resistores de 5,1 kΩ ligados por jumper na placa</td><td>Abrir os jumpers X40&ndash;X44 <span class="cit">[SCH, folha 3]</span></td></tr>
-  <tr><td>Falha de temperatura ao ligar</td><td>Medições antes de assentar; canais ativos sem NTC</td><td>Esperar 500 ms; ativar só os canais usados</td></tr>
-  <tr><td>Falha antiga presa na tela</td><td>Bit-resumo do diagnóstico não era apagado</td><td>Apagar também o bit-resumo</td></tr>
-  <tr><td>Multiread não respondia</td><td>Endereços errados, de memória</td><td><code>0x31</code> e <code>0x32</code> <span class="cit">[UM, Tab. 27, p. 62]</span></td></tr>
-</tbody>
-</table>
-
-<!-- ===================================================== 13 -->
-<h2 id="s13">13. Requisitos</h2>
-
-<h3>13.1 Como a lista funciona</h3>
-<p>Juntei numa lista só tudo o que o BMS precisa cumprir. Cada requisito tem quatro informações:</p>
-<ul>
-  <li><strong>Origem</strong> &mdash; de onde ele veio: <strong>Regra</strong> (imposto pelo regulamento),
-      <strong>Segurança</strong> (proteção que eu exijo além da regra), <strong>Desempenho</strong> (meta
-      do projeto) ou <strong>Interface</strong> (ligação com outro sistema ou com quem opera o BMS).</li>
-  <li><strong>Importância</strong>, de 1 a 5 &mdash; diz o que fazer primeiro e o que pode ser cortado se o
-      prazo apertar.</li>
-  <li><strong>Verificação</strong> &mdash; como vou provar que foi cumprido: <strong>Teste</strong> (medir e
-      comparar com um valor), <strong>Análise</strong> (cálculo ou conferência de projeto e datasheet) ou
-      <strong>Demonstração</strong> (mostrar a função acontecendo para o avaliador).</li>
-  <li><strong>Referência</strong> &mdash; o item do regulamento ou o objetivo que o originou.</li>
-</ul>
-
-<table>
-<thead><tr><td>Nota</td><td>Significa</td><td>Pode deixar de ser atendido?</td></tr></thead>
-<tbody>
-  <tr class="destaque"><td class="num">5</td><td>Eliminatório ou de segurança</td><td class="nao">Não</td></tr>
-  <tr><td class="num">4</td><td>Essencial para o BMS funcionar</td><td class="talvez">Só trocando por algo equivalente</td></tr>
-  <tr><td class="num">3</td><td>Importante para desempenho ou confiabilidade</td><td class="talvez">Sim, registrando a decisão</td></tr>
-  <tr><td class="num">2</td><td>Desejável, para operação e manutenção</td><td class="sim">Sim</td></tr>
-  <tr><td class="num">1</td><td>Informativo</td><td>Não se aplica</td></tr>
-</tbody>
-</table>
-
-<p><strong>Um projeto não precisa cumprir todos os requisitos, mas precisa saber quais deixou de fora.</strong>
-Os de <strong>regra</strong> não se negociam: qualquer um descumprido reprova a inspeção, e a única saída é
-uma consulta formal aos organizadores <span class="cit">[FSAE, GR.7, p. 9]</span>. Os de segurança,
-desempenho e interface fui eu que criei, então posso mudá-los, desde que a decisão fique registrada.
-Deixar de fazer algo de nota 2 ou 3 por decisão é reduzir escopo; descobrir na inspeção que algo não foi
-feito é falha. O bootloader, por exemplo, tem nota 2.</p>
-
-<h3>13.2 O que o regulamento mudou no projeto</h3>
-<ul>
-  <li><strong>Pack de 140S.</strong> O limite de 120 V por módulo <span class="cit">[FSAE, EV.5.1.1, p. 96]</span>
-      fixa 28 células em série por módulo (seção 2).</li>
-  <li><strong>Temperatura em 38,1% das células, com 4 CSCs por módulo.</strong> O regulamento pede no mínimo
-      20% das células, distribuídas por todo o acumulador <span class="cit">[FSAE, EV.8.5.5, p. 108]</span>. Um
-      termistor pode valer por várias células se estiver em contato com o terminal negativo de cada uma, ou no
-      barramento a menos de 10 mm da solda <span class="cit">[FSAE, EV.8.5.4 e EV.8.5.6, p. 108]</span>. No nosso 3P,
-      cada termistor alcança duas células. Os 4 CSCs dão 20 canais de NTC por módulo. Em cada CSC, 4 canais
-      vão para as células e 1 vai para um <strong>NTC de placa</strong>, no meio dos resistores de balanceamento,
-      porque o calor do balanceamento externo fica fora do CI e os sensores internos dele não o enxergam. São
-      16 termistores de célula por módulo, cobrindo 32 das 84 células: <strong>38,1%</strong>, acima da meta
-      de 30% e dos 20% da regra. Com 3 CSCs o teto seria 15 canais. Se o suporte das células permitir um
-      termistor alcançar as três células do grupo, os mesmos 16 sensores chegam a 57,1%.</li>
-  <li><strong>Fusível de sensoriamento de pelo menos 117,6 V.</strong> Cada fio de tensão precisa de proteção
-      junto à aba da célula, com tensão nominal igual ou maior que a do módulo
-      <span class="cit">[FSAE, EV.8.4.3, p. 107]</span>. O fusível de 63 V que eu tinha visto não serve.</li>
-  <li><strong>Sobretemperatura abaixo de 60 °C com exatidão</strong> (seção 9).</li>
-  <li><strong>Da versão de rascunho para a 1.0</strong>, nada do BMS mudou. Mudaram o tempo do lamp check, que
-      passou a 2 a 6 s <span class="cit">[FSAE, EV.6.3.2, p. 101]</span>, e a definição de módulo, que agora inclui
-      a estrutura que segura as células; o limite de 12 kg vale para o conjunto
-      <span class="cit">[FSAE, EV.1.2, p. 92]</span>.</li>
-</ul>
-
-<h3>13.3 Lista completa</h3>
-<p>108 requisitos: 67 de regra, 17 de segurança, 10 de desempenho e 14 de interface. Quando um requisito só repetia uma regra com outras palavras, juntei os dois.</p>
-<table>
-<thead><tr><td>ID</td><td>Requisito</td><td>Origem</td><td>Referência</td><td>Imp.</td><td>Verificação</td></tr></thead>
-<tbody>
-  <tr><td class="id">R-01</td><td>≤ 600 V entre quaisquer dois pontos</td><td>Regra</td><td>EV.3.3.2</td><td class="num">5</td><td>Análise</td></tr>
-  <tr><td class="id">R-02</td><td>Módulo ≤ 120 V estático</td><td>Regra</td><td>EV.5.1.1</td><td class="num">5</td><td>Análise</td></tr>
-  <tr><td class="id">R-03</td><td>Módulo ≤ 6 MJ</td><td>Regra</td><td>EV.5.1.1</td><td class="num">5</td><td>Análise</td></tr>
-  <tr><td class="id">R-04</td><td>Módulo ≤ 12 kg, incluindo a estrutura de suporte</td><td>Regra</td><td>EV.5.1.1</td><td class="num">5</td><td>Teste</td></tr>
-  <tr><td class="id">R-05</td><td>Componentes idênticos ao ESF</td><td>Regra</td><td>EV.5.1.3</td><td class="num">5</td><td>Análise</td></tr>
-  <tr><td class="id">R-06</td><td>Monitorar com TS ativo e em carga</td><td>Regra</td><td>EV.8.3.1</td><td class="num">5</td><td>Demonstração</td></tr>
-  <tr><td class="id">R-07</td><td>Tensão de cada célula</td><td>Regra</td><td>EV.8.4.1</td><td class="num">5</td><td>Análise</td></tr>
-  <tr><td class="id">R-08</td><td>Tensão nos limites do datasheet, com exatidão</td><td>Regra</td><td>EV.8.4.2</td><td class="num">5</td><td>Análise</td></tr>
-  <tr><td class="id">R-09</td><td>Medir temperatura das células</td><td>Regra</td><td>EV.8.5.1</td><td class="num">5</td><td>Teste</td></tr>
-  <tr><td class="id">R-10</td><td>&lt; min(datasheet, 60 °C), com exatidão</td><td>Regra</td><td>EV.8.5.2</td><td class="num">5</td><td>Análise</td></tr>
-  <tr><td class="id">R-11</td><td>Medir no terminal negativo</td><td>Regra</td><td>EV.8.5.3</td><td class="num">5</td><td>Análise</td></tr>
-  <tr><td class="id">R-12</td><td>Contato direto ou busbar &lt; 10 mm</td><td>Regra</td><td>EV.8.5.4</td><td class="num">5</td><td>Teste</td></tr>
-  <tr><td class="id">R-13</td><td>Mínimo 20% das células monitoradas (projeto adota 30%)</td><td>Regra</td><td>EV.8.5.5a</td><td class="num">5</td><td>Análise</td></tr>
-  <tr><td class="id">R-14</td><td>Sensores uniformemente distribuídos</td><td>Regra</td><td>EV.8.5.5b</td><td class="num">5</td><td>Análise</td></tr>
-  <tr><td class="id">R-14b</td><td>NTC no barramento negativo a menos de 10 mm dos pontos de solda das duas células que ele representa</td><td>Regra</td><td>EV.8.5.4, EV.8.5.6</td><td class="num">5</td><td>Análise</td></tr>
-  <tr><td class="id">R-15</td><td>Um sensor para várias células</td><td>Regra</td><td>EV.8.5.6</td><td class="num">1</td><td>Análise</td></tr>
-  <tr><td class="id">R-16</td><td>Isolação do sensor</td><td>Regra</td><td>EV.8.5.7</td><td class="num">5</td><td>Análise</td></tr>
-  <tr><td class="id">R-17</td><td>Detectar tensão fora da faixa</td><td>Regra</td><td>EV.8.3.4a</td><td class="num">5</td><td>Demonstração</td></tr>
-  <tr><td class="id">R-18</td><td>Detectar fusível de sensoriamento aberto</td><td>Regra</td><td>EV.8.3.4b</td><td class="num">5</td><td>Demonstração</td></tr>
-  <tr><td class="id">R-19</td><td>Detectar temperatura fora da faixa</td><td>Regra</td><td>EV.8.3.4c</td><td class="num">5</td><td>Demonstração</td></tr>
-  <tr><td class="id">R-20</td><td>Detectar medição ausente</td><td>Regra</td><td>EV.8.3.4d</td><td class="num">5</td><td>Demonstração</td></tr>
-  <tr><td class="id">R-21</td><td>Detectar falha no BMS</td><td>Regra</td><td>EV.8.3.4e</td><td class="num">5</td><td>Demonstração</td></tr>
-  <tr><td class="id">R-22</td><td>Abrir o SDC em falha</td><td>Regra</td><td>EV.8.3.5a</td><td class="num">5</td><td>Demonstração</td></tr>
-  <tr><td class="id">R-23</td><td>Parte do BMS normalmente aberta</td><td>Regra</td><td>EV.8.1.4</td><td class="num">5</td><td>Teste</td></tr>
-  <tr><td class="id">R-24</td><td>Independente de IMD e BSPD</td><td>Regra</td><td>EV.8.1.5</td><td class="num">5</td><td>Análise</td></tr>
-  <tr><td class="id">R-25</td><td>Lado alto da bobina dos IR</td><td>Regra</td><td>EV.8.1.3</td><td class="num">5</td><td>Análise</td></tr>
-  <tr><td class="id">R-26</td><td>Desabilitado até reset manual</td><td>Regra</td><td>EV.8.2.3a</td><td class="num">5</td><td>Demonstração</td></tr>
-  <tr><td class="id">R-27</td><td>Reset manual no veículo</td><td>Regra</td><td>EV.8.2.3b</td><td class="num">5</td><td>Demonstração</td></tr>
-  <tr><td class="id">R-28</td><td>Piloto não reativa de dentro</td><td>Regra</td><td>EV.8.2.3c</td><td class="num">5</td><td>Análise</td></tr>
-  <tr><td class="id">R-29</td><td>Demonstrar funções na inspeção</td><td>Regra</td><td>EV.8.1.7</td><td class="num">5</td><td>Demonstração</td></tr>
-  <tr><td class="id">R-30</td><td>Luz BMS e TSSI até o reset</td><td>Regra</td><td>EV.8.3.5b</td><td class="num">5</td><td>Demonstração</td></tr>
-  <tr><td class="id">R-31</td><td>Luz BMS vermelha, visível, marcada</td><td>Regra</td><td>EV.8.3.6</td><td class="num">5</td><td>Análise</td></tr>
-  <tr><td class="id">R-32</td><td>Lamp check ≤ 1 s, 2 a 6 s aceso</td><td>Regra</td><td>EV.6.3.2</td><td class="num">5</td><td>Teste</td></tr>
-  <tr><td class="id">R-33</td><td>Lamp check não impede a função de nenhum indicador</td><td>Regra</td><td>EV.6.3.3</td><td class="num">5</td><td>Teste</td></tr>
-  <tr><td class="id">R-34</td><td>TSSI piscando 2,5–5 Hz</td><td>Regra</td><td>EV.6.1.7c</td><td class="num">5</td><td>Teste</td></tr>
-  <tr><td class="id">R-35</td><td>Sem balanceamento com SDC aberto</td><td>Regra</td><td>EV.8.3.3</td><td class="num">5</td><td>Demonstração</td></tr>
-  <tr><td class="id">R-36</td><td>BMS no Charging SDC</td><td>Regra</td><td>EV.9.3.1</td><td class="num">5</td><td>Análise</td></tr>
-  <tr><td class="id">R-37</td><td>Contato NA e independente</td><td>Regra</td><td>EV.9.3.2</td><td class="num">5</td><td>Análise</td></tr>
-  <tr><td class="id">R-38</td><td>Abrir o Charging SDC em falha</td><td>Regra</td><td>EV.9.4.1</td><td class="num">5</td><td>Demonstração</td></tr>
-  <tr><td class="id">R-39</td><td>Carregador bloqueado até reset</td><td>Regra</td><td>EV.9.4.2</td><td class="num">5</td><td>Demonstração</td></tr>
-  <tr><td class="id">R-40</td><td>Demonstrar carga na inspeção</td><td>Regra</td><td>EV.9.1.1</td><td class="num">5</td><td>Demonstração</td></tr>
-  <tr><td class="id">R-41</td><td>Isolação entre módulos</td><td>Regra</td><td>EV.8.3.2</td><td class="num">5</td><td>Teste</td></tr>
-  <tr><td class="id">R-42</td><td>Rating para a tensão máxima do TS</td><td>Regra</td><td>EV.5.2.1</td><td class="num">5</td><td>Análise</td></tr>
-  <tr><td class="id">R-43</td><td>Separação galvânica TS/GLV</td><td>Regra</td><td>EV.7.5.1</td><td class="num">5</td><td>Teste</td></tr>
-  <tr><td class="id">R-44</td><td>BMS pode ficar no container</td><td>Regra</td><td>EV.7.5.4</td><td class="num">1</td><td>Análise</td></tr>
-  <tr><td class="id">R-45</td><td>Barreira ou afastamento no invólucro</td><td>Regra</td><td>EV.7.5.5</td><td class="num">5</td><td>Análise</td></tr>
-  <tr><td class="id">R-46</td><td>Afastamento TS/GLV na placa</td><td>Regra</td><td>EV.7.5.7</td><td class="num">5</td><td>Análise</td></tr>
-  <tr><td class="id">R-47</td><td>Evidência de afastamento</td><td>Regra</td><td>EV.7.5.8</td><td class="num">5</td><td>Análise</td></tr>
-  <tr><td class="id">R-48</td><td>Isolação na conexão a laptop</td><td>Regra</td><td>EV.7.5.9</td><td class="num">5</td><td>Análise</td></tr>
-  <tr><td class="id">R-49</td><td>Fios no container ≥ tensão máxima (588 V)</td><td>Regra</td><td>EV.5.2.5</td><td class="num">5</td><td>Análise</td></tr>
-  <tr><td class="id">R-50</td><td>Isolação ≥ 90 °C, fios marcados</td><td>Regra</td><td>EV.7.2 / 7.3.2</td><td class="num">5</td><td>Análise</td></tr>
-  <tr><td class="id">R-51</td><td>Não-TS não pode ser laranja</td><td>Regra</td><td>EV.7.3.5</td><td class="num">5</td><td>Análise</td></tr>
-  <tr><td class="id">R-52</td><td>Isolação ≥ 500 Ω/V a 500 V</td><td>Regra</td><td>IN.10.2</td><td class="num">5</td><td>Teste</td></tr>
-  <tr><td class="id">R-53</td><td>Proteção em todo fio de sensoriamento</td><td>Regra</td><td>EV.8.4.3</td><td class="num">5</td><td>Análise</td></tr>
-  <tr><td class="id">R-54</td><td>Proteção junto à aba da célula</td><td>Regra</td><td>EV.8.4.3a</td><td class="num">5</td><td>Análise</td></tr>
-  <tr><td class="id">R-55</td><td>Rating ≥ tensão máxima do módulo (117,6 V): 0678H1000-02, 125 VDC</td><td>Regra</td><td>EV.8.4.3b</td><td class="num">5</td><td>Análise</td></tr>
-  <tr><td class="id">R-56</td><td>Interrupção &gt; corrente de curto (~630 A; fusível de 2000 A)</td><td>Regra</td><td>EV.7.6.2c</td><td class="num">5</td><td>Análise</td></tr>
-  <tr><td class="id">R-57</td><td>ESF do sistema elétrico</td><td>Regra</td><td>EV.2.1</td><td class="num">5</td><td>Análise</td></tr>
-  <tr><td class="id">R-58</td><td>ESF e datasheets na inspeção</td><td>Regra</td><td>IN.5.1</td><td class="num">5</td><td>Análise</td></tr>
-  <tr><td class="id">R-59</td><td>Itens visíveis sem instrumentos</td><td>Regra</td><td>IN.2.3</td><td class="num">5</td><td>Análise</td></tr>
-  <tr><td class="id">R-60</td><td>Falha coloca o carro em Red Car</td><td>Regra</td><td>EV.13.1b</td><td class="num">1</td><td>Análise</td></tr>
-  <tr><td class="id">R-61</td><td>4 CSCs por módulo, 7 grupos cada (48 canais de tensão para 28 grupos, 20 de NTC, todos usados)</td><td>Regra</td><td>EV.8.5.5a</td><td class="num">5</td><td>Análise</td></tr>
-  <tr><td class="id">R-62</td><td>Transformador entre módulos</td><td>Regra</td><td>EV.8.3.2</td><td class="num">5</td><td>Teste</td></tr>
-  <tr><td class="id">R-63</td><td>Exatidão de temperatura documentada</td><td>Regra</td><td>EV.8.5.2</td><td class="num">4</td><td>Análise</td></tr>
-  <tr><td class="id">R-64</td><td>Detectar NTC aberto ou em curto</td><td>Regra</td><td>EV.8.3.4d</td><td class="num">5</td><td>Demonstração</td></tr>
-  <tr><td class="id">R-65</td><td>Detectar perda de comunicação</td><td>Regra</td><td>EV.8.3.4d</td><td class="num">5</td><td>Teste</td></tr>
-  <tr><td class="id">R-66</td><td>Injeção real de falha</td><td>Regra</td><td>EV.8.1.7</td><td class="num">4</td><td>Demonstração</td></tr>
-  <tr><td class="id">R-67</td><td>Validade e idade de toda medição</td><td>Segurança</td><td>Bancada</td><td class="num">5</td><td>Teste</td></tr>
-  <tr><td class="id">R-68</td><td>Arredondamento na direção do disparo</td><td>Segurança</td><td>—</td><td class="num">3</td><td>Análise</td></tr>
-  <tr><td class="id">R-69</td><td>Histerese de retorno</td><td>Segurança</td><td>—</td><td class="num">3</td><td>Teste</td></tr>
-  <tr><td class="id">R-70</td><td>Reação à falha ≤ 500 ms</td><td>Segurança</td><td>—</td><td class="num">4</td><td>Teste</td></tr>
-  <tr><td class="id">R-71</td><td>Histórico de falhas</td><td>Segurança</td><td>—</td><td class="num">3</td><td>Teste</td></tr>
-  <tr><td class="id">R-72</td><td>Subtemperatura em firmware</td><td>Segurança</td><td>—</td><td class="num">2</td><td>Teste</td></tr>
-  <tr><td class="id">R-73</td><td>Acionamento do SDC por onda quadrada</td><td>Segurança</td><td>—</td><td class="num">4</td><td>Teste</td></tr>
-  <tr><td class="id">R-74</td><td>Reset ignorado com falha ativa</td><td>Segurança</td><td>—</td><td class="num">4</td><td>Teste</td></tr>
-  <tr><td class="id">R-75</td><td>Registro da causa da abertura</td><td>Segurança</td><td>—</td><td class="num">3</td><td>Teste</td></tr>
-  <tr><td class="id">R-76</td><td>Diagnóstico de corrente de balanceamento</td><td>Segurança</td><td>—</td><td class="num">3</td><td>Demonstração</td></tr>
-  <tr><td class="id">R-77</td><td>Dissipação compatível com o container</td><td>Segurança</td><td>—</td><td class="num">4</td><td>Análise</td></tr>
-  <tr><td class="id">R-78</td><td>Watchdog do TLE9012 realimentado</td><td>Segurança</td><td>Bancada</td><td class="num">4</td><td>Teste</td></tr>
-  <tr><td class="id">R-79</td><td>Topologia em anel: o master alcança todos os nós com um fio partido em qualquer ponto da cadeia</td><td>Segurança</td><td>—</td><td class="num">3</td><td>Teste</td></tr>
-  <tr><td class="id">R-103</td><td>Potência de balanceamento limitada por orçamento em watts por CSC</td><td>Segurança</td><td>D40</td><td class="num">5</td><td>Teste</td></tr>
-  <tr><td class="id">R-104</td><td>PWM de balanceamento reduzido pelo NTC de placa (75 a 90 °C, religa abaixo de 85 °C)</td><td>Segurança</td><td>D40</td><td class="num">4</td><td>Teste</td></tr>
-  <tr><td class="id">R-105</td><td>Balanceamento da CSC desligado se o NTC de placa falhar ou a leitura for inválida</td><td>Segurança</td><td>D40</td><td class="num">5</td><td>Demonstração</td></tr>
-  <tr><td class="id">R-106</td><td>Balanceamento da CSC desligado se um NTC de célula passar do limite</td><td>Segurança</td><td>D40</td><td class="num">5</td><td>Demonstração</td></tr>
-  <tr><td class="id">R-80</td><td>Acumulador 140S3P em 5 módulos de 28S3P (420 células, 588 V)</td><td>Desempenho</td><td>—</td><td class="num">5</td><td>Análise</td></tr>
-  <tr><td class="id">R-80b</td><td>Cobertura de temperatura de 38,1% das células: 16 NTCs de célula por módulo (TMP1 a TMP4), 80 no pack, 2 células por termistor; mais 1 NTC de placa por CSC (TMP0)</td><td>Desempenho</td><td>—</td><td class="num">4</td><td>Análise</td></tr>
-  <tr><td class="id">R-81</td><td>Ciclo de leitura ≤ 100 ms</td><td>Desempenho</td><td>Objetivo 1</td><td class="num">4</td><td>Teste</td></tr>
-  <tr><td class="id">R-82</td><td>Multiread por CSC</td><td>Desempenho</td><td>—</td><td class="num">3</td><td>Teste</td></tr>
-  <tr><td class="id">R-83</td><td>Exatidão de tensão ≤ ±10 mV</td><td>Desempenho</td><td>Objetivo 4</td><td class="num">4</td><td>Teste</td></tr>
-  <tr><td class="id">R-84</td><td>Temperatura a cada ≤ 1 s</td><td>Desempenho</td><td>—</td><td class="num">3</td><td>Teste</td></tr>
-  <tr><td class="id">R-85</td><td>Balanceamento externo por PMOS</td><td>Desempenho</td><td>—</td><td class="num">3</td><td>Análise</td></tr>
-  <tr><td class="id">R-86</td><td>Balanceamento ≥ 500 mA</td><td>Desempenho</td><td>Objetivo 3</td><td class="num">3</td><td>Teste</td></tr>
-  <tr><td class="id">R-87</td><td>Balanceamento pausado na medição</td><td>Desempenho</td><td>—</td><td class="num">4</td><td>Teste</td></tr>
-  <tr><td class="id">R-88</td><td>Suporte à cadeia completa de CSCs (20 nós)</td><td>Desempenho</td><td>Objetivo 1</td><td class="num">5</td><td>Teste</td></tr>
-  <tr><td class="id">R-89</td><td>Master STM32G491 + TLE9015</td><td>Interface</td><td>—</td><td class="num">5</td><td>Análise</td></tr>
-  <tr><td class="id">R-90</td><td>Daisy chain iso UART a 2 Mbit/s</td><td>Interface</td><td>—</td><td class="num">5</td><td>Teste</td></tr>
-  <tr><td class="id">R-91</td><td>Acoplamento capacitivo dentro do módulo</td><td>Interface</td><td>—</td><td class="num">4</td><td>Análise</td></tr>
-  <tr><td class="id">R-92</td><td>Dados publicados na CAN</td><td>Interface</td><td>VCU</td><td class="num">4</td><td>Teste</td></tr>
-  <tr><td class="id">R-93</td><td>Mensagens para o datalogger</td><td>Interface</td><td>Telemetria</td><td class="num">2</td><td>Teste</td></tr>
-  <tr><td class="id">R-94</td><td>Transceiver CAN na master</td><td>Interface</td><td>—</td><td class="num">4</td><td>Análise</td></tr>
-  <tr><td class="id">R-95</td><td>20 canais de tensão ociosos por módulo no negativo da célula mais baixa usada</td><td>Interface</td><td>Datasheet</td><td class="num">4</td><td>Análise</td></tr>
-  <tr><td class="id">R-96</td><td>VS de cada CSC dentro da faixa</td><td>Interface</td><td>Datasheet</td><td class="num">4</td><td>Análise</td></tr>
-  <tr><td class="id">R-97</td><td>VS e VIO do TLE9015 alimentados</td><td>Interface</td><td>Bancada</td><td class="num">4</td><td>Teste</td></tr>
-  <tr><td class="id">R-98</td><td>Entradas e saídas de segurança</td><td>Interface</td><td>—</td><td class="num">5</td><td>Teste</td></tr>
-  <tr><td class="id">R-99</td><td>Driver sem dependência de HAL</td><td>Interface</td><td>—</td><td class="num">2</td><td>Análise</td></tr>
-  <tr><td class="id">R-100</td><td>Parâmetros alteráveis sem recompilar</td><td>Interface</td><td>—</td><td class="num">2</td><td>Demonstração</td></tr>
-  <tr><td class="id">R-101</td><td>Bootloader CAN</td><td>Interface</td><td>—</td><td class="num">2</td><td>Demonstração</td></tr>
-  <tr><td class="id">R-102</td><td>Estado legível numa única tela</td><td>Interface</td><td>—</td><td class="num">2</td><td>Demonstração</td></tr>
-</tbody>
-</table>
-
-<!-- ===================================================== HW -->
-<h2 id="sHW">14. Placa slave: ligação do TLE9012</h2>
-
-<p>Cada slave tem 4 TLE9012, e cada um mede 7 grupos 3P. Chamo de <strong>T0 a T7</strong> os oito pontos de
+<p>Cada slave tem 4 TLE9012, e cada um mede 7 grupos 3P. <strong>T0 a T7</strong> são os oito pontos de
 tomada de um TLE9012: T0 é o negativo do grupo de baixo, T7 é o positivo do grupo de cima. O T0 de uma CSC
 é o T7 da CSC de baixo.</p>
 
@@ -790,8 +783,8 @@ tomada de um TLE9012: T0 é o negativo do grupo de baixo, T7 é o positivo do gr
 <p>Os únicos nets que duas CSCs dividem são as tomadas da fronteira (T07, T14, T21) e a iso UART entre elas
 (ISO01, ISO12, ISO23). O GND de cada CSC é a tomada de baixo dela, nunca um símbolo de GND comum.</p>
 
-<p>Tirei a ligação de três fontes, que concordam entre si: o esquemático de aplicação do manual
-<span class="cit">[UM, Fig. 18 e Tab. 1&ndash;4, p. 19&ndash;24]</span>, o esquemático da placa de avaliação que usei na
+<p>A ligação vem de três fontes, que concordam entre si: o esquemático de aplicação do manual
+<span class="cit">[UM, Fig. 18 e Tab. 1&ndash;4, p. 19&ndash;24]</span>, o esquemático da placa de avaliação usada na
 bancada <span class="cit">[SCH, folhas 2 e 3]</span> e o circuito de balanceamento externo do datasheet
 <span class="cit">[DS12, Fig. 12, p. 44]</span>. Os valores são os da placa de avaliação.</p>
 
@@ -869,10 +862,10 @@ TLE9012 balanceia, ele puxa o Gn para o Un, e o PMOS liga com o gate uma tensão
   &minus;2,5 V e 150 mΩ máx. a &minus;4,5 V, limiar de &minus;0,6 a &minus;1,2 V, AEC-Q101
   <span class="cit">[BSS215P, Rev. 2.3, p. 1&ndash;2]</span>. A 0,5 A ele dissipa no máximo uns 70 mW; o calor fica no
   R_BAL. É sensível a ESD (classe 0, menos de 250 V) <span class="cit">[BSS215P, p. 1]</span>.<br>
-  <strong>Corrente de balanceamento: 500 mA no máximo.</strong> Pela minha conta, R_BAL de cerca de 9 Ω
+  <strong>Corrente de balanceamento: 500 mA no máximo.</strong> Por cálculo próprio, R_BAL de cerca de 9 Ω
   (ex.: 2 &times; 18 Ω em paralelo) mantém a corrente abaixo de 500 mA mesmo com tolerância de 5% e célula a
   4,2 V, e dissipa uns 2 W por grupo. Com 28 grupos por slave, o firmware limita quantos balanceiam ao mesmo
-  tempo e corta pela temperatura. O R_B fica em 10 kΩ e o C_FB em 1 nF. O C_FB carrega pelo R_B quando o balanceamento desliga, então a constante de tempo é R_B &times; C_FB = 10 µs e o PMOS desliga em ~20 µs, bem antes da medição, que o CI atrasa em até ~1,13 ms <span class="cit">[DS12, PRQ-594, p. 26]</span>. Os 100 nF da tabela do manual valem para o balanceamento interno, em que o capacitor carrega pelo R_BAL de 41 Ω <span class="cit">[UM, Tab. 1, p. 20]</span>; com 10 kΩ, 100 nF deixariam o PMOS ligado durante a medição (cálculo meu).
+  tempo e corta pela temperatura. O R_B fica em 10 kΩ e o C_FB em 1 nF. O C_FB carrega pelo R_B quando o balanceamento desliga, então a constante de tempo é R_B &times; C_FB = 10 µs e o PMOS desliga em ~20 µs, bem antes da medição, que o CI atrasa em até ~1,13 ms <span class="cit">[DS12, PRQ-594, p. 26]</span>. Os 100 nF da tabela do manual valem para o balanceamento interno, em que o capacitor carrega pelo R_BAL de 41 Ω <span class="cit">[UM, Tab. 1, p. 20]</span>; com 10 kΩ, 100 nF deixariam o PMOS ligado durante a medição (cálculo próprio).
 </div>
 
 <h3>Termistores</h3>
@@ -883,7 +876,7 @@ TLE9012 balanceia, ele puxa o Gn para o Un, e o PMOS liga com o gate uma tensão
       atualizam em 3 voltas, cerca de 300 ms.</li>
   <li><strong>NTC de placa: Bourns BTN06G103H3HF1T0A</strong>, 10 kΩ ±3%, B25/50 = 3380 K ±1%, 0603, de &minus;40 a
       125 °C <span class="cit">[NTC2, p. 1&ndash;2]</span>, com a mesma rede de filtro dos outros canais. ±3% dá
-      cerca de ±1 °C a 60 °C (cálculo meu), suficiente para o firmware reduzir o PWM de balanceamento quando a
+      cerca de ±1 °C a 60 °C (cálculo próprio), suficiente para o firmware reduzir o PWM de balanceamento quando a
       placa esquenta. A curva é diferente da dos NTCs de célula (3380 K contra 3950 K), então o TMP0 tem tabela
       de conversão própria.</li>
   <li><strong>Sensor: Eaton NRNE104F3950B1F</strong>, 10 kΩ ±1%, B25/50 = 3950 K ±1%, disco de 3 mm em epóxi,
@@ -924,8 +917,8 @@ placa ≤ 75 °C          → até 100%
 placa 75 a 90 °C       → cai linearmente até 12,5%
 placa ≥ 90 °C          → 0%   (religa abaixo de 85 °C)</div>
 <p>O orçamento evita o pico, porque o NTC demora segundos para perceber o aquecimento; o NTC corrige o acumulado. Os
-limites de 75 e 90 °C e o orçamento por CSC são valores iniciais meus e saem do ensaio térmico com a slave no container
-fechado. Pela minha estimativa, balancear com 20 a 40 W no pack inteiro (1 a 2 W por CSC) aquece o acumulador na mesma
+limites de 75 e 90 °C e o orçamento por CSC são valores iniciais e saem do ensaio térmico com a slave no container
+fechado. Pela estimativa da equipe, balancear com 20 a 40 W no pack inteiro (1 a 2 W por CSC) aquece o acumulador na mesma
 ordem que as perdas da própria carga, enquanto 80 W ou mais consomem a folga entre 50 °C de ambiente e 60 °C de
 limite das células.</p>
 <div class="regra">
@@ -967,8 +960,8 @@ de 100 V <span class="cit">[UM, Tab. 5, p. 30]</span>. O lado do filtro de modo 
 <div class="aviso">
   <div class="rot">A conferir em bancada e no layout</div>
   <ul>
-    <li><strong>R_N:</strong> o HM2108NL não é um dos modelos citados no manual. Começo com 1 kΩ, o valor indicado para
-        o HM2116ANL da mesma família <span class="cit">[UM, Tab. 5, p. 30]</span>, e ajusto olhando o sinal.</li>
+    <li><strong>R_N:</strong> o HM2108NL não é um dos modelos citados no manual. O ponto de partida é 1 kΩ, o valor indicado para
+        o HM2116ANL da mesma família <span class="cit">[UM, Tab. 5, p. 30]</span>, com ajuste olhando o sinal.</li>
     <li><strong>Pinagem</strong> <span class="cit">[TRAFO, folha 2]</span>: lado do CI nos pinos 1 (H) e 3 (L); lado do
         cabo, com o filtro de modo comum, nos pinos 6 (H) e 4 (L). Os center taps (2 e 5) ficam sem ligação. Os pontos
         de polaridade estão no pino 1 e no lado do pino 6, então H entra no 1 e sai no 6. R_N entre 1 e 3 e entre 6 e 4.</li>
@@ -980,8 +973,7 @@ de 100 V <span class="cit">[UM, Tab. 5, p. 30]</span>. O lado do filtro de modo 
 </div>
 
 <h3>Layout da slave</h3>
-<p>Passei o projeto do Altium para o KiCad 10 (pasta <code>bms-amp-227</code>) e fiz a primeira versão do
-posicionamento. A placa tem <strong>155 &times; 65 mm, 4 camadas e 1,6 mm</strong>, com quatro furos M3 nos cantos e
+<p>O layout está no KiCad 10 (pasta <code>bms-amp-227</code>). A placa tem <strong>155 &times; 65 mm, 4 camadas e 1,6 mm</strong>, com quatro furos M3 nos cantos e
 3 mm sem cobre em volta de cada um. As quatro CSCs ficam lado a lado, uma coluna de 32,5 mm para cada, na mesma
 ordem do módulo (CSC0 à esquerda).</p>
 <table>
@@ -1016,19 +1008,18 @@ rótulos: CSC0 a CSC3, IN, OUT e o conteúdo de cada conector.</p>
 <div class="decisao">
   <div class="rot">Decisão</div>
   <div class="peca">Barreira galvânica de 4,0 mm e verniz na slave</div>
-  <p>O transformador separa o lado do cabo, que fica no potencial do módulo vizinho, do resto da placa. Marquei essa
-  separação na serigrafia (linha tracejada, cota e o texto "BARREIRA GALV. &ge; 4,0 mm (EV.7.5.7)") e criei uma área
+  <p>O transformador separa o lado do cabo, que fica no potencial do módulo vizinho, do resto da placa. Essa separação está
+  marcada na serigrafia (linha tracejada, cota e o texto "ISOLATION &gt;= 4.0 mm (EV.7.5.7)") e numa área
   de regra em todas as camadas de cobre, onde não passa trilha, via nem plano.</p>
   <p>A tabela da EV.7.5.7 é para TS e GLV na mesma placa <span class="cit">[FSAE, EV.7.5.7, p. 104]</span>; aqui os dois
-  lados são TS, de módulos diferentes. Usei a linha mais exigente, de 300 a 600 V, porque numa falha de isolação o cabo
+  lados são TS, de módulos diferentes. Vale a linha mais exigente, de 300 a 600 V, porque numa falha de isolação o cabo
   pode chegar à tensão do pack. Ela pede 20 mm de creepage sem verniz e 4,0 mm com verniz. O próprio transformador
   deixa 13,7 mm entre os pads dos dois lados <span class="cit">[TRAFO, folha 3]</span>, então os 20 mm não cabem:
   <strong>a slave leva verniz isolante</strong>, e com ele valem os 4,0 mm.</p>
 </div>
 
-<h3>Roteamento da slave</h3>
-<p>Roteei com o Freerouting 2.5.0 nas quatro camadas e completei à mão, por script, o que ele deixou aberto. O que
-fez o roteamento fechar foi dar a ele as regras certas desde o início:</p>
+<h3>Regras de roteamento</h3>
+<p>A placa é roteada em quatro camadas com estas regras:</p>
 <ul>
   <li><strong>Isolamento pela diferença de tensão real.</strong> Duas tomadas T<sub>i</sub> e T<sub>j</sub> ficam a
       |i &minus; j| &times; 4,2 V. Acima de 30 V a distância mínima é 0,6 mm nas camadas de fora (IPC-2221B,
@@ -1042,14 +1033,7 @@ fez o roteamento fechar foi dar a ele as regras certas desde o início:</p>
       chegada dos pads), 0,25 mm no GND; via de 0,6/0,3 mm (0,8/0,4 no balanceamento). Perto dos pinos do TLE9012
       há trechos curtos de 0,1 mm; o mínimo da placa ficou em 0,1 mm e o cobre até a borda em 0,25 mm.</li>
 </ul>
-<div class="aviso">
-  <div class="rot">Falta fechar</div>
-  <p>Na disposição final (NTC saindo pela direita, Micro-Fit de tensão centralizados embaixo, IN e OUT na esquerda
-  simétricos ao transformador) ficaram três ligações abertas, todas curtas: o pino 22 (GND) do TLE9012 da CSC2 até o
-  plano, o 100 nF do VS da CSC3 (C117, embaixo) até o pino 34, e o NTC14 do J4 até o filtro. O resto passa no DRC sem
-  violação elétrica. Para abrir caminho para os NTCs que sobem do J4, a In1 ganhou um corredor de 5 mm na ponta
-  direita da faixa dos R_BAL da CSC3; embaixo dos R_BAL a via é permitida e a trilha não.</p>
-</div>
+
 
 <h3>Fusíveis de sensoriamento</h3>
 <div class="decisao">
@@ -1074,7 +1058,7 @@ na slave. As tomadas compartilhadas entre CSCs (T07, T14, T21) usam um fio e um 
       <span class="cit">[FSAE, EV.7.6.2c, p. 104]</span>. O pior caso é um curto entre dois fios logo depois dos
       fusíveis. Num curto que pega n grupos, a tensão é n &times; 4,2 V e a resistência é n &times; 6,7 mΩ (20 mΩ por
       célula da P28A <span class="cit">[P28A, p. 1]</span>, três em paralelo), e a corrente fica em
-      <strong>~630 A para qualquer n</strong> (cálculo meu). Como 20 mΩ é o máximo da célula, uma célula melhor dá
+      <strong>~630 A para qualquer n</strong> (cálculo próprio). Como 20 mΩ é o máximo da célula, uma célula melhor dá
       mais corrente; os 2000 A cobrem isso com folga. Fusíveis de 125 V comuns interrompem 100 a 300 A e não
       serviriam.</li>
 </ul>
@@ -1095,7 +1079,7 @@ ficam a 30 mm de qualquer parte GLV no container, ou separados por barreira isol
 digital pelo registrador GPIO (bits DIR_PWM0 e OUT_PWM0) <span class="cit">[UM, seç. 4.42, p. 110&ndash;111]</span>:
 PWM0 &rarr; 680 Ω &rarr; LED &rarr; GND local, com o pull-down de 33 kΩ que já existia segurando o LED apagado
 com o CI dormindo. A saída vem do VIO, ligado ao VREGOUT (3,45 V típ.) <span class="cit">[DS12, PRQ-544, p. 16]</span>,
-o que dá uns 2,3 mA num LED verde (cálculo meu), abaixo dos 5 mA do pino
+o que dá uns 2,3 mA num LED verde (cálculo próprio), abaixo dos 5 mA do pino
 <span class="cit">[DS12, PRQ-829, p. 49]</span>.</p>
 <p>O firmware pisca o LED de cada CSC a ~1 Hz, mas só depois de receber dela uma resposta com CRC certo. Piscando quer
 dizer comunicação nos dois sentidos. Se a comunicação cai, o LED para; depois de ~2 s sem comando o watchdog põe o CI
@@ -1103,7 +1087,7 @@ para dormir e o LED apaga <span class="cit">[DS12, tWD_max, p. 22]</span>. O LED
 no carro fechado, o estado vai pela CAN.</p>
 
 <h3>Conectores da slave</h3>
-<p>Uso Micro-Fit 3.0 em todos, com um tamanho diferente para cada função. Assim nenhum plugue encaixa no lugar de
+<p>Todos os conectores são Micro-Fit 3.0, com um tamanho diferente para cada função. Assim nenhum plugue encaixa no lugar de
 outro: um plugue de tensão no conector de NTC poria tensão de célula nas entradas TMP do CI.</p>
 <table>
 <thead><tr><td>Conector</td><td>Tamanho</td><td>Sinais</td></tr></thead>
@@ -1124,71 +1108,182 @@ grupos no 2x9 (~38 V) e de 7 no 2x7 (~29 V); o chicote em sequência é mais fá
   A</strong>.</p>
 </div>
 
-<!-- ===================================================== 14 -->
-<h2 id="s14">15. Próximos passos</h2>
+<!-- ===================================================== A -->
+<h2 id="sA">Apêndice A &mdash; Requisitos</h2>
+<h3>A.1 Como a lista funciona</h3>
+<p>Tudo o que o BMS precisa cumprir está numa lista só. Cada requisito tem quatro informações:</p>
+<ul>
+  <li><strong>Origem</strong> &mdash; de onde ele veio: <strong>Regra</strong> (imposto pelo regulamento),
+      <strong>Segurança</strong> (proteção exigida pela equipe além da regra), <strong>Desempenho</strong> (meta
+      do projeto) ou <strong>Interface</strong> (ligação com outro sistema ou com quem opera o BMS).</li>
+  <li><strong>Importância</strong>, de 1 a 5 &mdash; diz o que fazer primeiro e o que pode ser cortado se o
+      prazo apertar.</li>
+  <li><strong>Verificação</strong> &mdash; como provar que foi cumprido: <strong>Teste</strong> (medir e
+      comparar com um valor), <strong>Análise</strong> (cálculo ou conferência de projeto e datasheet) ou
+      <strong>Demonstração</strong> (mostrar a função acontecendo para o avaliador).</li>
+  <li><strong>Referência</strong> &mdash; o item do regulamento ou o objetivo que o originou.</li>
+</ul>
 
-<h3>Firmware</h3>
-<ol>
-  <li><strong>Cadeia completa, 20 CSCs.</strong> O driver já recebe o endereço do nó em todas as funções; falta
-      transformar as leituras em tabelas por nó. Cada CSC terá 7 grupos nos canais 5 a 11, então o
-      <code>PART_CONFIG</code> passa de <code>0x0FFF</code> para <code>0x0FE0</code> e o firmware ignora os canais
-      0 a 4, que leriam 0 V e disparariam subtensão (seção 14).</li>
-  <li><strong>Balanceamento</strong>, com o controle térmico da seção 14 (orçamento por CSC e NTC de placa), desligado
-      durante a medição e proibido com o shutdown aberto
-      <span class="cit">[FSAE, EV.8.3.3, p. 107]</span>.</li>
-  <li><strong>Luz BMS com lamp check</strong> <span class="cit">[FSAE, EV.8.3.6, p. 107; EV.6.3.2, p. 101]</span>,
-      <strong>sinal para o TSSI</strong> piscar de 2,5 a 5 Hz <span class="cit">[FSAE, EV.6.1.7, p. 100]</span>,
-      <strong>entrada de reset físico</strong> e <strong>leitura do estado do shutdown</strong>.</li>
-  <li><strong>Charging shutdown circuit</strong> <span class="cit">[FSAE, EV.9.4, p. 111]</span>.</li>
-  <li><strong>Fio aberto ativo com células reais</strong>, para detectar fusível de sensoriamento queimado
-      <span class="cit">[FSAE, EV.8.3.4b, p. 107]</span>.</li>
-  <li><strong>Parâmetros em flash, CAN e bootloader</strong> (fases 3 e 4).</li>
-</ol>
-
-<h3>Hardware</h3>
-<ol>
-  <li><strong>Placa slave própria</strong>, uma por módulo, com 4 TLE9012 ligados por trilha (acoplamento
-      capacitivo) e balanceamento externo por PMOS (corrente maior que os 200 mA do
-      CI), fusíveis de sensoriamento Bel 0678H1000-02 junto às abas e afastamentos de isolação do regulamento
-      <span class="cit">[FSAE, EV.7.5.7, p. 104]</span>.</li>
-  <li><strong>Ligação de cada pino do TLE9012</strong>: definida na seção 14.</li>
-  <li><strong>Valores do balanceamento externo</strong>: PMOS, R_B e R_BAL, junto com a análise térmica.</li>
-  <li><strong>Posição dos termistores</strong> no barramento negativo, a menos de 10 mm das soldas das duas células.</li>
-</ol>
-
-<h3>Plano das fases 3 e 4</h3>
-<p>A ideia é que mudar número de células, limiares ou IDs da CAN não exija recompilar: tudo fica numa
-tabela de parâmetros na flash, protegida por CRC, alterável pela CAN. O bootloader fica no começo da flash
-e decide no reset se atualiza ou pula para a aplicação.</p>
 <table>
-<thead><tr><td>Região</td><td>Endereço</td><td>Tamanho</td><td>Conteúdo</td></tr></thead>
+<thead><tr><td>Nota</td><td>Significa</td><td>Pode deixar de ser atendido?</td></tr></thead>
 <tbody>
-  <tr><td class="id">BOOTLOADER</td><td class="id">0x0800 0000</td><td class="num">16 KB</td><td>Bootloader CAN, protegido contra escrita</td></tr>
-  <tr><td class="id">APP</td><td class="id">0x0800 4000</td><td class="num">480 KB</td><td>Firmware do BMS</td></tr>
-  <tr><td class="id">PARAMS</td><td class="id">0x0807 C000</td><td class="num">8 KB</td><td>Tabela de parâmetros</td></tr>
-  <tr><td class="id">PARAMS_BKP</td><td class="id">0x0807 E000</td><td class="num">8 KB</td><td>Cópia de segurança da tabela</td></tr>
+  <tr class="destaque"><td class="num">5</td><td>Eliminatório ou de segurança</td><td class="nao">Não</td></tr>
+  <tr><td class="num">4</td><td>Essencial para o BMS funcionar</td><td class="talvez">Só trocando por algo equivalente</td></tr>
+  <tr><td class="num">3</td><td>Importante para desempenho ou confiabilidade</td><td class="talvez">Sim, registrando a decisão</td></tr>
+  <tr><td class="num">2</td><td>Desejável, para operação e manutenção</td><td class="sim">Sim</td></tr>
+  <tr><td class="num">1</td><td>Informativo</td><td>Não se aplica</td></tr>
 </tbody>
 </table>
 
-<h3>Decisões em aberto</h3>
+<p><strong>Um projeto não precisa cumprir todos os requisitos, mas precisa saber quais deixou de fora.</strong>
+Os de <strong>regra</strong> não se negociam: qualquer um descumprido reprova a inspeção, e a única saída é
+uma consulta formal aos organizadores <span class="cit">[FSAE, GR.7, p. 9]</span>. Os de segurança,
+desempenho e interface foram criados pela equipe, então podem mudar, desde que a decisão fique registrada.
+Deixar de fazer algo de nota 2 ou 3 por decisão é reduzir escopo; descobrir na inspeção que algo não foi
+feito é falha. O bootloader, por exemplo, tem nota 2.</p>
+
+<h3>A.2 O que o regulamento definiu no projeto</h3>
+<ul>
+  <li><strong>Pack de 140S.</strong> O limite de 120 V por módulo <span class="cit">[FSAE, EV.5.1.1, p. 96]</span>
+      fixa 28 células em série por módulo (seção 3).</li>
+  <li><strong>Temperatura em 38,1% das células, com 4 CSCs por módulo.</strong> O regulamento pede no mínimo
+      20% das células, distribuídas por todo o acumulador <span class="cit">[FSAE, EV.8.5.5, p. 108]</span>. Um
+      termistor pode valer por várias células se estiver em contato com o terminal negativo de cada uma, ou no
+      barramento a menos de 10 mm da solda <span class="cit">[FSAE, EV.8.5.4 e EV.8.5.6, p. 108]</span>. No nosso 3P,
+      cada termistor alcança duas células. Os 4 CSCs dão 20 canais de NTC por módulo. Em cada CSC, 4 canais
+      vão para as células e 1 vai para um <strong>NTC de placa</strong>, no meio dos resistores de balanceamento,
+      porque o calor do balanceamento externo fica fora do CI e os sensores internos dele não o enxergam. São
+      16 termistores de célula por módulo, cobrindo 32 das 84 células: <strong>38,1%</strong>, acima da meta
+      de 30% e dos 20% da regra. Com 3 CSCs o teto seria 15 canais. Se o suporte das células permitir um
+      termistor alcançar as três células do grupo, os mesmos 16 sensores chegam a 57,1%.</li>
+  <li><strong>Fusível de sensoriamento de pelo menos 117,6 V.</strong> Cada fio de tensão precisa de proteção
+      junto à aba da célula, com tensão nominal igual ou maior que a do módulo
+      <span class="cit">[FSAE, EV.8.4.3, p. 107]</span>. Um fusível de 63 V não serve.</li>
+  <li><strong>Sobretemperatura abaixo de 60 °C com exatidão</strong> (seção 11).</li>
+</ul>
+
+<h3>A.3 Lista completa</h3>
+<p>108 requisitos: 67 de regra, 17 de segurança, 10 de desempenho e 14 de interface. Quando um requisito só repetia uma regra com outras palavras, os dois viraram um só.</p>
 <table>
-<thead><tr><td>Decisão</td><td>O que depende dela</td></tr></thead>
+<thead><tr><td>ID</td><td>Requisito</td><td>Origem</td><td>Referência</td><td>Imp.</td><td>Verificação</td></tr></thead>
 <tbody>
-  <tr><td>Célula do acumulador (a placa de pré-carga usa a Molicel P28A; falta confirmar para o BMS)</td><td>Limiares de tensão e temperatura, massa do módulo, dissipação do balanceamento</td></tr>
-  <tr><td>Limiar final de sobretemperatura</td><td>Exatidão do conjunto NTC + CI</td></tr>
-  <tr><td>Aceitação do NTC no corpo da célula na inspeção</td><td>EV.8.5.3 e EV.8.5.4; uma Rules Question (GR.7) deixaria a aceitação por escrito</td></tr>
-  <tr><td>Placa master própria</td><td>Entradas e saídas de segurança, alimentação do TLE9015</td></tr>
-  <tr><td>Tempo máximo de reação a falhas</td><td>O regulamento não fixa valor</td></tr>
+  <tr><td class="id">R-01</td><td>≤ 600 V entre quaisquer dois pontos</td><td>Regra</td><td>EV.3.3.2</td><td class="num">5</td><td>Análise</td></tr>
+  <tr><td class="id">R-02</td><td>Módulo ≤ 120 V estático</td><td>Regra</td><td>EV.5.1.1</td><td class="num">5</td><td>Análise</td></tr>
+  <tr><td class="id">R-03</td><td>Módulo ≤ 6 MJ</td><td>Regra</td><td>EV.5.1.1</td><td class="num">5</td><td>Análise</td></tr>
+  <tr><td class="id">R-04</td><td>Módulo ≤ 12 kg, incluindo a estrutura de suporte</td><td>Regra</td><td>EV.5.1.1</td><td class="num">5</td><td>Teste</td></tr>
+  <tr><td class="id">R-05</td><td>Componentes idênticos ao ESF</td><td>Regra</td><td>EV.5.1.3</td><td class="num">5</td><td>Análise</td></tr>
+  <tr><td class="id">R-06</td><td>Monitorar com TS ativo e em carga</td><td>Regra</td><td>EV.8.3.1</td><td class="num">5</td><td>Demonstração</td></tr>
+  <tr><td class="id">R-07</td><td>Tensão de cada célula</td><td>Regra</td><td>EV.8.4.1</td><td class="num">5</td><td>Análise</td></tr>
+  <tr><td class="id">R-08</td><td>Tensão nos limites do datasheet, com exatidão</td><td>Regra</td><td>EV.8.4.2</td><td class="num">5</td><td>Análise</td></tr>
+  <tr><td class="id">R-09</td><td>Medir temperatura das células</td><td>Regra</td><td>EV.8.5.1</td><td class="num">5</td><td>Teste</td></tr>
+  <tr><td class="id">R-10</td><td>&lt; min(datasheet, 60 °C), com exatidão</td><td>Regra</td><td>EV.8.5.2</td><td class="num">5</td><td>Análise</td></tr>
+  <tr><td class="id">R-11</td><td>Medir no terminal negativo</td><td>Regra</td><td>EV.8.5.3</td><td class="num">5</td><td>Análise</td></tr>
+  <tr><td class="id">R-12</td><td>Contato direto ou busbar &lt; 10 mm</td><td>Regra</td><td>EV.8.5.4</td><td class="num">5</td><td>Teste</td></tr>
+  <tr><td class="id">R-13</td><td>Mínimo 20% das células monitoradas (projeto adota 30%)</td><td>Regra</td><td>EV.8.5.5a</td><td class="num">5</td><td>Análise</td></tr>
+  <tr><td class="id">R-14</td><td>Sensores uniformemente distribuídos</td><td>Regra</td><td>EV.8.5.5b</td><td class="num">5</td><td>Análise</td></tr>
+  <tr><td class="id">R-14b</td><td>NTC no barramento negativo a menos de 10 mm dos pontos de solda das duas células que ele representa</td><td>Regra</td><td>EV.8.5.4, EV.8.5.6</td><td class="num">5</td><td>Análise</td></tr>
+  <tr><td class="id">R-15</td><td>Um sensor para várias células</td><td>Regra</td><td>EV.8.5.6</td><td class="num">1</td><td>Análise</td></tr>
+  <tr><td class="id">R-16</td><td>Isolação do sensor</td><td>Regra</td><td>EV.8.5.7</td><td class="num">5</td><td>Análise</td></tr>
+  <tr><td class="id">R-17</td><td>Detectar tensão fora da faixa</td><td>Regra</td><td>EV.8.3.4a</td><td class="num">5</td><td>Demonstração</td></tr>
+  <tr><td class="id">R-18</td><td>Detectar fusível de sensoriamento aberto</td><td>Regra</td><td>EV.8.3.4b</td><td class="num">5</td><td>Demonstração</td></tr>
+  <tr><td class="id">R-19</td><td>Detectar temperatura fora da faixa</td><td>Regra</td><td>EV.8.3.4c</td><td class="num">5</td><td>Demonstração</td></tr>
+  <tr><td class="id">R-20</td><td>Detectar medição ausente</td><td>Regra</td><td>EV.8.3.4d</td><td class="num">5</td><td>Demonstração</td></tr>
+  <tr><td class="id">R-21</td><td>Detectar falha no BMS</td><td>Regra</td><td>EV.8.3.4e</td><td class="num">5</td><td>Demonstração</td></tr>
+  <tr><td class="id">R-22</td><td>Abrir o SDC em falha</td><td>Regra</td><td>EV.8.3.5a</td><td class="num">5</td><td>Demonstração</td></tr>
+  <tr><td class="id">R-23</td><td>Parte do BMS normalmente aberta</td><td>Regra</td><td>EV.8.1.4</td><td class="num">5</td><td>Teste</td></tr>
+  <tr><td class="id">R-24</td><td>Independente de IMD e BSPD</td><td>Regra</td><td>EV.8.1.5</td><td class="num">5</td><td>Análise</td></tr>
+  <tr><td class="id">R-25</td><td>Lado alto da bobina dos IR</td><td>Regra</td><td>EV.8.1.3</td><td class="num">5</td><td>Análise</td></tr>
+  <tr><td class="id">R-26</td><td>Desabilitado até reset manual</td><td>Regra</td><td>EV.8.2.3a</td><td class="num">5</td><td>Demonstração</td></tr>
+  <tr><td class="id">R-27</td><td>Reset manual no veículo</td><td>Regra</td><td>EV.8.2.3b</td><td class="num">5</td><td>Demonstração</td></tr>
+  <tr><td class="id">R-28</td><td>Piloto não reativa de dentro</td><td>Regra</td><td>EV.8.2.3c</td><td class="num">5</td><td>Análise</td></tr>
+  <tr><td class="id">R-29</td><td>Demonstrar funções na inspeção</td><td>Regra</td><td>EV.8.1.7</td><td class="num">5</td><td>Demonstração</td></tr>
+  <tr><td class="id">R-30</td><td>Luz BMS e TSSI até o reset</td><td>Regra</td><td>EV.8.3.5b</td><td class="num">5</td><td>Demonstração</td></tr>
+  <tr><td class="id">R-31</td><td>Luz BMS vermelha, visível, marcada</td><td>Regra</td><td>EV.8.3.6</td><td class="num">5</td><td>Análise</td></tr>
+  <tr><td class="id">R-32</td><td>Lamp check ≤ 1 s, 2 a 6 s aceso</td><td>Regra</td><td>EV.6.3.2</td><td class="num">5</td><td>Teste</td></tr>
+  <tr><td class="id">R-33</td><td>Lamp check não impede a função de nenhum indicador</td><td>Regra</td><td>EV.6.3.3</td><td class="num">5</td><td>Teste</td></tr>
+  <tr><td class="id">R-34</td><td>TSSI piscando 2,5–5 Hz</td><td>Regra</td><td>EV.6.1.7c</td><td class="num">5</td><td>Teste</td></tr>
+  <tr><td class="id">R-35</td><td>Sem balanceamento com SDC aberto</td><td>Regra</td><td>EV.8.3.3</td><td class="num">5</td><td>Demonstração</td></tr>
+  <tr><td class="id">R-36</td><td>BMS no Charging SDC</td><td>Regra</td><td>EV.9.3.1</td><td class="num">5</td><td>Análise</td></tr>
+  <tr><td class="id">R-37</td><td>Contato NA e independente</td><td>Regra</td><td>EV.9.3.2</td><td class="num">5</td><td>Análise</td></tr>
+  <tr><td class="id">R-38</td><td>Abrir o Charging SDC em falha</td><td>Regra</td><td>EV.9.4.1</td><td class="num">5</td><td>Demonstração</td></tr>
+  <tr><td class="id">R-39</td><td>Carregador bloqueado até reset</td><td>Regra</td><td>EV.9.4.2</td><td class="num">5</td><td>Demonstração</td></tr>
+  <tr><td class="id">R-40</td><td>Demonstrar carga na inspeção</td><td>Regra</td><td>EV.9.1.1</td><td class="num">5</td><td>Demonstração</td></tr>
+  <tr><td class="id">R-41</td><td>Isolação entre módulos</td><td>Regra</td><td>EV.8.3.2</td><td class="num">5</td><td>Teste</td></tr>
+  <tr><td class="id">R-42</td><td>Rating para a tensão máxima do TS</td><td>Regra</td><td>EV.5.2.1</td><td class="num">5</td><td>Análise</td></tr>
+  <tr><td class="id">R-43</td><td>Separação galvânica TS/GLV</td><td>Regra</td><td>EV.7.5.1</td><td class="num">5</td><td>Teste</td></tr>
+  <tr><td class="id">R-44</td><td>BMS pode ficar no container</td><td>Regra</td><td>EV.7.5.4</td><td class="num">1</td><td>Análise</td></tr>
+  <tr><td class="id">R-45</td><td>Barreira ou afastamento no invólucro</td><td>Regra</td><td>EV.7.5.5</td><td class="num">5</td><td>Análise</td></tr>
+  <tr><td class="id">R-46</td><td>Afastamento TS/GLV na placa</td><td>Regra</td><td>EV.7.5.7</td><td class="num">5</td><td>Análise</td></tr>
+  <tr><td class="id">R-47</td><td>Evidência de afastamento</td><td>Regra</td><td>EV.7.5.8</td><td class="num">5</td><td>Análise</td></tr>
+  <tr><td class="id">R-48</td><td>Isolação na conexão a laptop</td><td>Regra</td><td>EV.7.5.9</td><td class="num">5</td><td>Análise</td></tr>
+  <tr><td class="id">R-49</td><td>Fios no container ≥ tensão máxima (588 V)</td><td>Regra</td><td>EV.5.2.5</td><td class="num">5</td><td>Análise</td></tr>
+  <tr><td class="id">R-50</td><td>Isolação ≥ 90 °C, fios marcados</td><td>Regra</td><td>EV.7.2 / 7.3.2</td><td class="num">5</td><td>Análise</td></tr>
+  <tr><td class="id">R-51</td><td>Não-TS não pode ser laranja</td><td>Regra</td><td>EV.7.3.5</td><td class="num">5</td><td>Análise</td></tr>
+  <tr><td class="id">R-52</td><td>Isolação ≥ 500 Ω/V a 500 V</td><td>Regra</td><td>IN.10.2</td><td class="num">5</td><td>Teste</td></tr>
+  <tr><td class="id">R-53</td><td>Proteção em todo fio de sensoriamento</td><td>Regra</td><td>EV.8.4.3</td><td class="num">5</td><td>Análise</td></tr>
+  <tr><td class="id">R-54</td><td>Proteção junto à aba da célula</td><td>Regra</td><td>EV.8.4.3a</td><td class="num">5</td><td>Análise</td></tr>
+  <tr><td class="id">R-55</td><td>Rating ≥ tensão máxima do módulo (117,6 V): 0678H1000-02, 125 VDC</td><td>Regra</td><td>EV.8.4.3b</td><td class="num">5</td><td>Análise</td></tr>
+  <tr><td class="id">R-56</td><td>Interrupção &gt; corrente de curto (~630 A; fusível de 2000 A)</td><td>Regra</td><td>EV.7.6.2c</td><td class="num">5</td><td>Análise</td></tr>
+  <tr><td class="id">R-57</td><td>ESF do sistema elétrico</td><td>Regra</td><td>EV.2.1</td><td class="num">5</td><td>Análise</td></tr>
+  <tr><td class="id">R-58</td><td>ESF e datasheets na inspeção</td><td>Regra</td><td>IN.5.1</td><td class="num">5</td><td>Análise</td></tr>
+  <tr><td class="id">R-59</td><td>Itens visíveis sem instrumentos</td><td>Regra</td><td>IN.2.3</td><td class="num">5</td><td>Análise</td></tr>
+  <tr><td class="id">R-60</td><td>Falha coloca o carro em Red Car</td><td>Regra</td><td>EV.13.1b</td><td class="num">1</td><td>Análise</td></tr>
+  <tr><td class="id">R-61</td><td>4 CSCs por módulo, 7 grupos cada (48 canais de tensão para 28 grupos, 20 de NTC, todos usados)</td><td>Regra</td><td>EV.8.5.5a</td><td class="num">5</td><td>Análise</td></tr>
+  <tr><td class="id">R-62</td><td>Transformador entre módulos</td><td>Regra</td><td>EV.8.3.2</td><td class="num">5</td><td>Teste</td></tr>
+  <tr><td class="id">R-63</td><td>Exatidão de temperatura documentada</td><td>Regra</td><td>EV.8.5.2</td><td class="num">4</td><td>Análise</td></tr>
+  <tr><td class="id">R-64</td><td>Detectar NTC aberto ou em curto</td><td>Regra</td><td>EV.8.3.4d</td><td class="num">5</td><td>Demonstração</td></tr>
+  <tr><td class="id">R-65</td><td>Detectar perda de comunicação</td><td>Regra</td><td>EV.8.3.4d</td><td class="num">5</td><td>Teste</td></tr>
+  <tr><td class="id">R-66</td><td>Injeção real de falha</td><td>Regra</td><td>EV.8.1.7</td><td class="num">4</td><td>Demonstração</td></tr>
+  <tr><td class="id">R-67</td><td>Validade e idade de toda medição</td><td>Segurança</td><td>Bancada</td><td class="num">5</td><td>Teste</td></tr>
+  <tr><td class="id">R-68</td><td>Arredondamento na direção do disparo</td><td>Segurança</td><td>—</td><td class="num">3</td><td>Análise</td></tr>
+  <tr><td class="id">R-69</td><td>Histerese de retorno</td><td>Segurança</td><td>—</td><td class="num">3</td><td>Teste</td></tr>
+  <tr><td class="id">R-70</td><td>Reação à falha ≤ 500 ms</td><td>Segurança</td><td>—</td><td class="num">4</td><td>Teste</td></tr>
+  <tr><td class="id">R-71</td><td>Histórico de falhas</td><td>Segurança</td><td>—</td><td class="num">3</td><td>Teste</td></tr>
+  <tr><td class="id">R-72</td><td>Subtemperatura em firmware</td><td>Segurança</td><td>—</td><td class="num">2</td><td>Teste</td></tr>
+  <tr><td class="id">R-73</td><td>Saída de falha fail-safe: micro travado ou em reset leva a linha a falha (watchdog do micro e dreno aberto)</td><td>Segurança</td><td>—</td><td class="num">4</td><td>Teste</td></tr>
+  <tr><td class="id">R-74</td><td>Reset ignorado com falha ativa</td><td>Segurança</td><td>—</td><td class="num">4</td><td>Teste</td></tr>
+  <tr><td class="id">R-75</td><td>Registro da causa da abertura</td><td>Segurança</td><td>—</td><td class="num">3</td><td>Teste</td></tr>
+  <tr><td class="id">R-76</td><td>Diagnóstico de corrente de balanceamento</td><td>Segurança</td><td>—</td><td class="num">3</td><td>Demonstração</td></tr>
+  <tr><td class="id">R-77</td><td>Dissipação compatível com o container</td><td>Segurança</td><td>—</td><td class="num">4</td><td>Análise</td></tr>
+  <tr><td class="id">R-78</td><td>Watchdog do TLE9012 realimentado</td><td>Segurança</td><td>Bancada</td><td class="num">4</td><td>Teste</td></tr>
+  <tr><td class="id">R-79</td><td>Topologia em anel: o master alcança todos os nós com um fio partido em qualquer ponto da cadeia</td><td>Segurança</td><td>—</td><td class="num">3</td><td>Teste</td></tr>
+  <tr><td class="id">R-103</td><td>Potência de balanceamento limitada por orçamento em watts por CSC</td><td>Segurança</td><td>D40</td><td class="num">5</td><td>Teste</td></tr>
+  <tr><td class="id">R-104</td><td>PWM de balanceamento reduzido pelo NTC de placa (75 a 90 °C, religa abaixo de 85 °C)</td><td>Segurança</td><td>D40</td><td class="num">4</td><td>Teste</td></tr>
+  <tr><td class="id">R-105</td><td>Balanceamento da CSC desligado se o NTC de placa falhar ou a leitura for inválida</td><td>Segurança</td><td>D40</td><td class="num">5</td><td>Demonstração</td></tr>
+  <tr><td class="id">R-106</td><td>Balanceamento da CSC desligado se um NTC de célula passar do limite</td><td>Segurança</td><td>D40</td><td class="num">5</td><td>Demonstração</td></tr>
+  <tr><td class="id">R-80</td><td>Acumulador 140S3P em 5 módulos de 28S3P (420 células, 588 V)</td><td>Desempenho</td><td>—</td><td class="num">5</td><td>Análise</td></tr>
+  <tr><td class="id">R-80b</td><td>Cobertura de temperatura de 38,1% das células: 16 NTCs de célula por módulo (TMP1 a TMP4), 80 no pack, 2 células por termistor; mais 1 NTC de placa por CSC (TMP0)</td><td>Desempenho</td><td>—</td><td class="num">4</td><td>Análise</td></tr>
+  <tr><td class="id">R-81</td><td>Ciclo de leitura ≤ 100 ms</td><td>Desempenho</td><td>Objetivo 1</td><td class="num">4</td><td>Teste</td></tr>
+  <tr><td class="id">R-82</td><td>Multiread por CSC</td><td>Desempenho</td><td>—</td><td class="num">3</td><td>Teste</td></tr>
+  <tr><td class="id">R-83</td><td>Exatidão de tensão ≤ ±10 mV</td><td>Desempenho</td><td>Objetivo 4</td><td class="num">4</td><td>Teste</td></tr>
+  <tr><td class="id">R-84</td><td>Temperatura a cada ≤ 1 s</td><td>Desempenho</td><td>—</td><td class="num">3</td><td>Teste</td></tr>
+  <tr><td class="id">R-85</td><td>Balanceamento externo por PMOS</td><td>Desempenho</td><td>—</td><td class="num">3</td><td>Análise</td></tr>
+  <tr><td class="id">R-86</td><td>Balanceamento ≥ 500 mA</td><td>Desempenho</td><td>Objetivo 3</td><td class="num">3</td><td>Teste</td></tr>
+  <tr><td class="id">R-87</td><td>Balanceamento pausado na medição</td><td>Desempenho</td><td>—</td><td class="num">4</td><td>Teste</td></tr>
+  <tr><td class="id">R-88</td><td>Suporte à cadeia completa de CSCs (20 nós)</td><td>Desempenho</td><td>Objetivo 1</td><td class="num">5</td><td>Teste</td></tr>
+  <tr><td class="id">R-89</td><td>Master STM32G491 + TLE9015</td><td>Interface</td><td>—</td><td class="num">5</td><td>Análise</td></tr>
+  <tr><td class="id">R-90</td><td>Daisy chain iso UART a 2 Mbit/s</td><td>Interface</td><td>—</td><td class="num">5</td><td>Teste</td></tr>
+  <tr><td class="id">R-91</td><td>Acoplamento capacitivo dentro do módulo</td><td>Interface</td><td>—</td><td class="num">4</td><td>Análise</td></tr>
+  <tr><td class="id">R-92</td><td>Dados publicados na CAN</td><td>Interface</td><td>VCU</td><td class="num">4</td><td>Teste</td></tr>
+  <tr><td class="id">R-93</td><td>Mensagens para o datalogger</td><td>Interface</td><td>Telemetria</td><td class="num">2</td><td>Teste</td></tr>
+  <tr><td class="id">R-94</td><td>Transceiver CAN na master</td><td>Interface</td><td>—</td><td class="num">4</td><td>Análise</td></tr>
+  <tr><td class="id">R-95</td><td>20 canais de tensão ociosos por módulo no negativo da célula mais baixa usada</td><td>Interface</td><td>Datasheet</td><td class="num">4</td><td>Análise</td></tr>
+  <tr><td class="id">R-96</td><td>VS de cada CSC dentro da faixa</td><td>Interface</td><td>Datasheet</td><td class="num">4</td><td>Análise</td></tr>
+  <tr><td class="id">R-97</td><td>VS e VIO do TLE9015 alimentados</td><td>Interface</td><td>Bancada</td><td class="num">4</td><td>Teste</td></tr>
+  <tr><td class="id">R-98</td><td>Entradas e saídas de segurança</td><td>Interface</td><td>—</td><td class="num">5</td><td>Teste</td></tr>
+  <tr><td class="id">R-99</td><td>Driver sem dependência de HAL</td><td>Interface</td><td>—</td><td class="num">2</td><td>Análise</td></tr>
+  <tr><td class="id">R-100</td><td>Parâmetros alteráveis sem recompilar</td><td>Interface</td><td>—</td><td class="num">2</td><td>Demonstração</td></tr>
+  <tr><td class="id">R-101</td><td>Bootloader CAN</td><td>Interface</td><td>—</td><td class="num">2</td><td>Demonstração</td></tr>
+  <tr><td class="id">R-102</td><td>Estado legível numa única tela</td><td>Interface</td><td>—</td><td class="num">2</td><td>Demonstração</td></tr>
 </tbody>
 </table>
 
-<!-- ===================================================== 15 -->
-<h2 id="s15">16. Registro de decisões</h2>
-
+<!-- ===================================================== B -->
+<h2 id="sB">Apêndice B &mdash; Decisões de projeto</h2>
 <table>
 <thead><tr><td>#</td><td>Decisão</td><td>Por quê</td><td>Quando</td></tr></thead>
 <tbody>
-  <tr><td class="id">D1</td><td>TLE9012DQU + TLE9015DQU</td><td>12 células e 5 NTCs por CI, cadeia isolada, kits disponíveis</td><td>ago/2026</td></tr>
+<tr><td class="id">D1</td><td>TLE9012DQU + TLE9015DQU</td><td>12 células e 5 NTCs por CI, cadeia isolada, kits disponíveis</td><td>ago/2026</td></tr>
   <tr><td class="id">D2</td><td>STM32G491 (NUCLEO-G491RE); AURIX TC375 adiado</td><td>Placa disponível; flash do AURIX encarece o bootloader</td><td>ago/2026</td></tr>
   <tr><td class="id">D3</td><td>Bare-metal, sem RTOS</td><td>Laço periódico simples; menos a depurar</td><td>ago/2026</td></tr>
   <tr><td class="id">D4</td><td>Depuração pelo Live Expressions, sem <code>printf</code></td><td>Vê o estado ao vivo sem parar o programa</td><td>ago/2026</td></tr>
@@ -1201,12 +1296,12 @@ e decide no reset se atualiza ou pula para a aplicação.</p>
   <tr><td class="id">D11</td><td>Fim de conversão por leitura do <code>PCVM_START</code></td><td>Sem espera arbitrária; conversão travada vira erro</td><td>ago/2026</td></tr>
   <tr><td class="id">D12</td><td>Validade e idade em toda medição</td><td>Nunca decidir sobre dado velho</td><td>ago/2026</td></tr>
   <tr><td class="id">D13</td><td>Histerese de 200 mV na tensão e de 5 °C na temperatura</td><td>Evitar falha entrando e saindo</td><td>ago/2026</td></tr>
-  <tr><td class="id">D14</td><td>Sobretemperatura no TLE9012; subtemperatura no firmware, desligada sem termistor</td><td>O CI só tem limiar quente</td><td>ago/2026</td></tr>
+  <tr><td class="id">D14</td><td>Sobretemperatura no TLE9012; subtemperatura no firmware, desligada sem termistor (substituída pela D55)</td><td>O CI só tem limiar quente</td><td>ago/2026</td></tr>
   <tr><td class="id">D15</td><td>Injeção de falha real, pelo botão azul</td><td>Provar a detecção na inspeção</td><td>ago/2026</td></tr>
   <tr><td class="id">D16</td><td>LD2 piscando = vivo</td><td>Firmware travado não parece normal</td><td>ago/2026</td></tr>
-  <tr><td class="id">D17</td><td>Shutdown: alto fecha, pull-down, travamento, reset ignorado com falha; opção de onda quadrada</td><td>MCU morto abre o circuito; carro não religa sozinho</td><td>ago/2026</td></tr>
+  <tr><td class="id">D17</td><td>Shutdown: alto fecha, pull-down, travamento, reset ignorado com falha; opção de onda quadrada (substituída pela D53)</td><td>MCU morto abre o circuito; carro não religa sozinho</td><td>ago/2026</td></tr>
   <tr><td class="id">D18</td><td>Todas as falhas geram o sinal de erro (EMM)</td><td>Caminho de proteção independente do firmware</td><td>ago/2026</td></tr>
-  <tr><td class="id">D19</td><td>Estado em seis structs, limiares em mV e °C</td><td>Legível numa tela no depurador</td><td>ago/2026</td></tr>
+  <tr><td class="id">D19</td><td>Estado em seis structs, limiares em mV e °C (substituída pela D50)</td><td>Legível numa tela no depurador</td><td>ago/2026</td></tr>
   <tr><td class="id">D20</td><td>Ligação entre módulos por transformador; dentro do módulo, capacitiva por trilha</td><td>Isolação entre módulos</td><td>set/2026</td></tr>
   <tr><td class="id">D21</td><td>Placa slave própria com balanceamento externo por PMOS</td><td>Corrente maior que os 200 mA do CI</td><td>set/2026</td></tr>
   <tr><td class="id">D22</td><td>Lista única de requisitos por origem, importância de 1 a 5 e verificação por teste, análise ou demonstração</td><td>Saber o que fazer primeiro e o que pode ser cortado</td><td>set/2026</td></tr>
@@ -1217,13 +1312,13 @@ e decide no reset se atualiza ou pula para a aplicação.</p>
   <tr><td class="id">D27</td><td>1 slave por módulo, com as 4 CSCs na mesma placa; 5 slaves no pack</td><td>Ligação por trilha dentro do módulo (D20); um chicote por módulo e menos conectores na cadeia</td><td>nov/2026</td></tr>
   <tr><td class="id">D28</td><td>Pinos sem uso do TLE9012 conforme o datasheet: TMP e PWM por pull-down &gt; 10 kΩ, GPIO direto ao GND</td><td>Datasheet diverge do manual; é o documento mais novo <span class="cit">[DS12, p. 7&ndash;8]</span></td><td>nov/2026</td></tr>
   <tr><td class="id">D29</td><td>Células nos canais 5 a 11 de cada TLE9012; canais 0 a 4 no T0; <code>PART_CONFIG = 0x0FE0</code></td><td>Arranjo do manual para menos de 12 células <span class="cit">[UM, Fig. 22, p. 27]</span></td><td>nov/2026</td></tr>
-  <tr><td class="id">D30</td><td>Ligação dos pinos do TLE9012 conforme a seção 14, com os valores da placa de avaliação V6</td><td>Manual, datasheet e placa da bancada concordam</td><td>nov/2026</td></tr>
+  <tr><td class="id">D30</td><td>Ligação dos pinos do TLE9012 conforme a seção 16, com os valores da placa de avaliação V6</td><td>Manual, datasheet e placa da bancada concordam</td><td>nov/2026</td></tr>
   <tr><td class="id">D31</td><td>20 NTCs por módulo, todos os canais, 100 no pack: 47,6% das células (substituída pela D37)</td><td>Usa os canais que os 4 CSCs já têm, sem CI a mais; folga contra perda de sensor</td><td>nov/2026</td></tr>
   <tr><td class="id">D32</td><td>NTC Eaton NRNE104F3950B1F, colado no corpo de duas células vizinhas, um sensor para as duas</td><td>10 kΩ ±1%, B ±1%; a lata da célula está no potencial do negativo. <strong>Risco:</strong> o texto do EV.8.5.3 e do EV.8.5.4 pede contato com o terminal negativo ou com o barramento a menos de 10 mm da solda <span class="cit">[FSAE, p. 108]</span>; a aceitação depende do inspetor</td><td>nov/2026</td></tr>
   <tr><td class="id">D33</td><td>Corrente de balanceamento de no máximo 500 mA por grupo</td><td>Equalização rápida (~10 min por 1% do grupo 3P); acima disso o calor e o fusível de sensoriamento pesam demais</td><td>nov/2026</td></tr>
   <tr><td class="id">D34</td><td>PMOS do balanceamento: Infineon BSS215P, um por grupo (140 no pack)</td><td>MOSFET tem de ser Infineon; nível lógico de 2,5 V, ativo em produção, AEC-Q101 <span class="cit">[BSS215P, p. 1&ndash;2]</span></td><td>nov/2026</td></tr>
   <tr><td class="id">D35</td><td>Fusível de sensoriamento Bel 0678H1000-02 (1 A, 125 VDC, 2000 A DC), um por fio: 29 por módulo, 145 no pack</td><td>Curto teórico de ~630 A; 500 mA de balanceamento a 50% da nominal <span class="cit">[FUS, p. 1&ndash;2]</span></td><td>nov/2026</td></tr>
-  <tr><td class="id">D36</td><td>R_B = 10 kΩ e C_FB = 1 nF no balanceamento externo; um R_F por tomada (8 por CSC)</td><td>τ de 10 µs: o PMOS desliga antes da medição; com 100 nF levaria ~1,5 ms (cálculo meu)</td><td>nov/2026</td></tr>
+  <tr><td class="id">D36</td><td>R_B = 10 kΩ e C_FB = 1 nF no balanceamento externo; um R_F por tomada (8 por CSC)</td><td>τ de 10 µs: o PMOS desliga antes da medição; com 100 nF levaria ~1,5 ms (cálculo próprio)</td><td>nov/2026</td></tr>
   <tr><td class="id">D37</td><td>Por CSC: 1 NTC de placa (TMP0) no meio dos R_BAL e 4 NTCs de célula (TMP1&ndash;TMP4); 80 de célula e 20 de placa no pack</td><td>O calor do balanceamento externo fica fora do CI; a cobertura das células cai para 38,1%, ainda acima da meta de 30%</td><td>nov/2026</td></tr>
   <tr><td class="id">D38</td><td>NTC de placa: Bourns BTN06G103H3HF1T0A (10 kΩ ±3%, B 3380 K), 1 por CSC, 20 no pack</td><td>Só controla o balanceamento pela temperatura da placa; ±1 °C basta <span class="cit">[NTC2, p. 1&ndash;2]</span></td><td>nov/2026</td></tr>
   <tr><td class="id">D39</td><td>Transformador da iso UART: Pulse HM2108NL, 1 por slave e 2 no master (7 no pack, com o anel); R_N inicial de 1 kΩ</td><td>1000 VDC de trabalho cobre os 588 V do pack; AEC-Q200; filtro de modo comum embutido <span class="cit">[TRAFO, folha 2]</span></td><td>nov/2026</td></tr>
@@ -1235,26 +1330,51 @@ e decide no reset se atualiza ou pula para a aplicação.</p>
   <tr><td class="id">D45</td><td>Layout da slave no KiCad 10: 155 &times; 65 mm, 4 camadas, 1,6 mm; uma coluna por CSC; potência (CI, PMOS, R_BAL em pé, NTC de placa) em cima e passivos pequenos embaixo; nada sob o pad exposto e sob os R_BAL</td><td>Caminho do sinal em linha reta e calor longe do CI; peças nos dois lados para caber na placa</td><td>nov/2026</td></tr>
   <tr><td class="id">D46</td><td>Barreira galvânica de 4,0 mm no lado do cabo do transformador, marcada na serigrafia e como área de regra; slave com verniz isolante</td><td>EV.7.5.7, 300 a 600 V: 4,0 mm com verniz; sem verniz seriam 20 mm e o transformador só tem 13,7 mm <span class="cit">[FSAE, EV.7.5.7, p. 104; TRAFO, folha 3]</span></td><td>nov/2026</td></tr>
   <tr><td class="id">D47</td><td>Roteamento em 4 camadas com isolamento pela diferença de tensão real: 0,6 mm acima de 30 V nas camadas externas, 0,2 mm nas internas; GND de cada CSC como preenchimento em In1, In2 e bottom, com áreas sem trilha embaixo dos R_BAL</td><td>Regra por CSC dava falso positivo e travava o roteador; IPC-2221B, Tab. 6-1, B1 e B2</td><td>nov/2026</td></tr>
+  <tr><td class="id">D48</td><td>Firmware 2.0 em camadas (drivers, port, app), com toda a configuração em <code>cfg_*.h</code> verificada na compilação</td><td>Mudar um limite ou pino num lugar só; configuração incoerente não compila</td><td>nov/2026</td></tr>
+  <tr><td class="id">D49</td><td>Três modos de build: VEHICLE, BENCH_EVAL e SIMULATION</td><td>O que roda no carro é o que foi testado; todas as falhas testáveis sem hardware; testes perigosos fora do binário do carro</td><td>nov/2026</td></tr>
+  <tr><td class="id">D50</td><td>Todo o estado numa variável (<code>bms</code>); falhas também em texto</td><td>Uma expressão só no depurador; o juiz lê o nome da falha, não um número</td><td>nov/2026</td></tr>
+  <tr><td class="id">D51</td><td>Tabelas únicas de falhas e de parâmetros, uma linha por item, com confirmação, trava, ação e prioridade</td><td>Nada fica dessincronizado entre enum, texto e CAN</td><td>nov/2026</td></tr>
+  <tr><td class="id">D52</td><td>Parâmetros na flash em duas cópias com CRC32, alteráveis pela CAN</td><td>Mudar limite sem regravar; corte de energia na gravação não perde a tabela</td><td>nov/2026</td></tr>
+  <tr><td class="id">D53</td><td>Saída de falha: linha 0 V = OK, 12 V = falha; fail-safe por dreno aberto no master e watchdog do micro; substitui a onda quadrada da D17</td><td>Contrato com a placa auxiliar; micro morto ou travado leva a linha a falha</td><td>nov/2026</td></tr>
+  <tr><td class="id">D54</td><td>CAN a 500 kbit/s: dados em 0x600&ndash;0x6FE, comandos em 0x6F0/0x6F1; comandos de teste bloqueados no modo VEHICLE</td><td>VCU e datalogger leem o BMS; ninguém força saída no carro</td><td>nov/2026</td></tr>
+  <tr><td class="id">D55</td><td>Sobretemperatura de célula no firmware, por canal, em 55 °C (volta a 50 °C); limiar do TLE9012 na temperatura de corte da placa, como reserva</td><td>O CI tem um limiar só para os 5 canais, e as curvas dos NTCs de placa e de célula são diferentes</td><td>nov/2026</td></tr>
+  <tr><td class="id">D56</td><td>Corrente do pack por LEM HO 150-S, divisor 10k/20k e buffer, ADC com DMA e zero automático no boot; OCD do sensor não usado</td><td>Proteger contra sobrecorrente (105 A de descarga, 25 A de carga <span class="cit">[P28A, p. 1]</span>) e contar carga</td><td>nov/2026</td></tr>
+  <tr><td class="id">D57</td><td>Configuração dos periféricos só no <code>.ioc</code> do CubeMX; referência do ADC pelo 3,3 V nominal</td><td>Regenerar o código não apaga nada do BMS; o .ioc não tem VREFINT, e o zero é medido no boot</td><td>nov/2026</td></tr>
 </tbody>
 </table>
 
-<!-- ===================================================== 16 -->
-<h2 id="s16">17. Rastreabilidade</h2>
-
+<!-- ===================================================== C -->
+<h2 id="sC">Apêndice C &mdash; Origem das informações</h2>
 <table>
 <thead><tr><td>Categoria</td><td>Itens</td></tr></thead>
 <tbody>
-  <tr><td class="sim">Confirmado em documento</td><td>Faixas de alimentação, velocidade da UART, desativação da UART pelo <code>VIO</code>, formato das mensagens, CRC8, watchdog, reset de registradores, registradores de multiread, fórmulas de tensão e de temperatura, tipos dos registradores de falha e itens do regulamento &mdash; todos citados no texto com página.</td></tr>
-  <tr><td class="sim">Confirmado em bancada</td><td>2 Mbit/s e MSB primeiro funcionando; CRC8 e CRC3; formato de 64 bytes do multiread; 12 &times; 1056 mV com 12,67 V; necessidade do <code>VIO</code>; ligação cruzada; armadilha do <code>I_NTC</code>; resistores de 5,1 kΩ por jumper nos canais de NTC da placa de avaliação, confirmados no esquemático.</td></tr>
-  <tr><td class="talvez">Cálculo meu</td><td>117,6 V por módulo e 588 V no pack; 16 termistores de célula por módulo e 38,1%; atualização dos 5 NTCs de uma CSC em ~300 ms; 57,1% no arranjo em triângulo (distância de ~10,7 mm); limiares de temperatura em unidades do CI (60 °C &rarr; 292, 55 °C &rarr; 327); fator inteiro 25000/4096; tempo de byte de 5 µs; <code>PART_CONFIG = 0x0FE0</code>; R_BAL de ~8,2 Ω e ~2 W por grupo para 500 mA; estimativa de aquecimento do container (~2,6 W/K, ~19 kJ/K) e limites de 75 e 90 °C da placa; corrente de curto dos fios de sensoriamento ~630 A; limiares do NTC Eaton (60 °C &rarr; 423, 55 °C &rarr; 503).</td></tr>
-  <tr><td class="nao">Não verificado</td><td>Ordem das células no multiread; curva do MF52A usado na bancada (B = 3950 assumido); equivalência G491/G474 e recurso <em>MSB First</em> do USART (documentação da ST não está na pasta do projeto, embora o MSB primeiro funcione em bancada); CRC3, que vem da biblioteca de referência e não do manual; eventuais adendos da FSAE Brasil; tensão nominal do fusível 0437.500WRA da placa de avaliação; valor final do R_B e do R_BAL (propostos, não ensaiados); tensão de isolação do epóxi do NTC (o datasheet não especifica); valor final do R_N do HM2108NL.</td></tr>
+  <tr><td class="sim">Confirmado em documento</td><td>Faixas de alimentação, velocidade da UART, desativação da UART pelo <code>VIO</code>, formato das mensagens, CRC8, watchdog, reset de registradores, registradores de multiread, fórmulas de tensão e de temperatura, exatidão de tensão do TLE9012, limites da P28A, dados do sensor de corrente e itens do regulamento (páginas conferidas no PDF da versão 1.0) &mdash; todos citados no texto com página.</td></tr>
+  <tr><td class="sim">Confirmado em bancada</td><td>2 Mbit/s e MSB primeiro; CRC8 e CRC3; formato de 64 bytes do multiread; 12 &times; 1056 mV com 12,67 V; necessidade do <code>VIO</code>; ligação cruzada; armadilha do <code>I_NTC</code>; resistores de 5,1 kΩ por jumper nos canais de NTC da placa de avaliação; leitura do sensor de corrente na Nucleo.</td></tr>
+  <tr><td class="talvez">Cálculo próprio</td><td>117,6 V por módulo e 588 V no pack; 16 termistores de célula por módulo e 38,1%; atualização dos 5 NTCs de uma CSC em ~300 ms; 57,1% no arranjo em triângulo; fator inteiro 25000/4096; tempo de byte de 5 µs; <code>PART_CONFIG = 0x0FE0</code>; R_BAL de ~9 Ω e ~2 W por grupo para 500 mA; estimativa de aquecimento do container e limites de 75 e 90 °C da placa; corrente de curto dos fios de sensoriamento ~630 A; faixa e resolução do sensor de corrente no ADC; bit timing da CAN.</td></tr>
+  <tr><td class="nao">Não verificado</td><td>Ordem das células no multiread; curva do NTC MF52 da bancada (B = 3950 assumido); exatidão do conjunto NTC + CI; equivalência G491/G474 e recurso <em>MSB First</em> do USART (documentação da ST fora da pasta do projeto, embora funcione em bancada); CRC3, que vem da biblioteca de referência; eventuais adendos da FSAE Brasil; valor final do R_B, do R_BAL e do R_N do HM2108NL; tensão de isolação do epóxi do NTC; firmware 2.0 com a cadeia real de TLE9012 (compila nos três modos; a bancada foi feita com o firmware 1).</td></tr>
 </tbody>
 </table>
 
-<!-- ===================================================== 17 -->
-<h2 id="s17">18. Referências</h2>
+<!-- ===================================================== D -->
+<h2 id="sD">Apêndice D &mdash; Configuração do CubeMX</h2>
+<table>
+<thead><tr><td>Item</td><td>Configuração</td><td>Por quê</td></tr></thead>
+<tbody>
+  <tr><td>Clock</td><td>HSI16 &rarr; PLL = 170 MHz</td><td>170 MHz &divide; 2 Mbit/s = 85, divisor exato</td></tr>
+  <tr><td>USART1</td><td>PC4 (TX) e PC5 (RX), 2 000 000 bit/s, 8N1</td><td>Link com o TLE9015</td></tr>
+  <tr class="destaque"><td>USART1 &rarr; Advanced</td><td>MSB First = Enable</td><td>O protocolo é MSB primeiro</td></tr>
+  <tr><td>DMA USART1</td><td>TX normal; RX circular; byte</td><td>Bytes colados; recepção nunca para</td></tr>
+  <tr><td>ADC1</td><td>IN1 (PA0), 1 rank, contínuo, oversampling &times;16, DMA1 Ch3 circular</td><td>Sensor de corrente</td></tr>
+  <tr><td>FDCAN1</td><td>PA11/PA12; Prescaler 17, SJW 4, Seg1 15, Seg2 4; 1 filtro padrão; auto-retransmissão</td><td>500 kbit/s com amostragem em 80% (cálculo próprio)</td></tr>
+  <tr><td>IWDG</td><td>Prescaler 32, Reload 500, Window 4095</td><td>~500 ms</td></tr>
+  <tr><td>GPIO</td><td>PB1 = linha de falha, saída, nível inicial HIGH; PB0 = nSleep do TLE9015, saída, HIGH; PC13 = botão azul; PA5 = LD2</td><td>O boot começa em falha; o TLE9015 não dorme no boot</td></tr>
+</tbody>
+</table>
+
+<!-- ===================================================== R -->
+<h2 id="sR">Referências</h2>
 <ol class="refs">
-  <li><strong>[UM]</strong> Infineon, <em>TLE9012DQU, TLE9015DQU &mdash; User manual</em>, Rev. 1.0, Z8F80064984, 2022-01-24. <code>docs/infineon-infineon-tle9012dqu-tle9015dqu-um-en-usermanual-en.pdf</code></li>
+<li><strong>[UM]</strong> Infineon, <em>TLE9012DQU, TLE9015DQU &mdash; User manual</em>, Rev. 1.0, Z8F80064984, 2022-01-24. <code>docs/infineon-infineon-tle9012dqu-tle9015dqu-um-en-usermanual-en.pdf</code></li>
   <li><strong>[DS12]</strong> Infineon, <em>TLE9012DQU &mdash; Datasheet</em>, Rev. 2.0, 2023-11-02. <code>docs/TLE9012DQU - Data Sheet.pdf</code></li>
   <li><strong>[DS15]</strong> Infineon, <em>TLE9015DQU &mdash; Datasheet</em>, Rev. 2.1, 2026-03-16. <code>docs/TLE9015DQU Data Sheet.pdf</code></li>
   <li><strong>[FSAE]</strong> SAE International, <em>Formula SAE Rules 2027</em>, Version 1.0, 2026-09-01.</li>
@@ -1267,28 +1387,13 @@ e decide no reset se atualiza ou pula para a aplicação.</p>
   <li><strong>[SCH]</strong> Infineon, <em>BMS Balancing and Sensing Board V6 &mdash; esquemático</em>, 4 folhas, 2021-07-02. <code>docs/TLE9012DQU_Eval_Board_v6_Sch.pdf</code></li>
   <li><strong>[LIB]</strong> MaxMax-embedded, <em>TLE9012_Arduino_Lib</em>, licença MIT. <code>github.com/MaxMax-embedded/TLE9012_Arduino_Lib</code></li>
   <li>STMicroelectronics, <em>RM0440 &mdash; STM32G4 reference manual</em> e <em>UM2505 &mdash; NUCLEO-G491RE user manual</em> (não estão na pasta do projeto).</li>
+  <li><strong>[HO]</strong> LEM, <em>Current Transducer HO 50&hellip;250-S series</em>, datasheet v7. <code>docs/ho-50__250-s_v7.pdf</code></li>
+  <li><strong>[GUIA]</strong> AMPERA, <em>Guia de uso do BMS</em>, Rev. 1.2, firmware 2.0.0. <code>docs/guia_uso_bms.pdf</code></li>
 </ol>
-
-<!-- ===================================================== A -->
-<h2 id="sA">Apêndice A &mdash; configuração do CubeMX</h2>
-
-<table>
-<thead><tr><td>Item</td><td>Configuração</td><td>Por quê</td></tr></thead>
-<tbody>
-  <tr><td>Clock</td><td>HSI16 &rarr; PLL = 170 MHz</td><td>170 MHz &divide; 2 Mbit/s = 85, divisor exato</td></tr>
-  <tr><td>USART1</td><td>PC4 (TX) e PC5 (RX), 2 000 000 bit/s, 8N1, oversampling 16</td><td>Link com o TLE9015</td></tr>
-  <tr class="destaque"><td>USART1 &rarr; Advanced</td><td>MSB First = Enable</td><td>O protocolo é MSB primeiro</td></tr>
-  <tr><td>DMA USART1_TX</td><td>Memória &rarr; periférico, modo Normal, byte</td><td>Bytes colados</td></tr>
-  <tr><td>DMA USART1_RX</td><td>Periférico &rarr; memória, modo Circular, byte</td><td>Recepção nunca para</td></tr>
-  <tr><td>NVIC</td><td>Interrupção global do USART1 ligada</td><td>Detectar fim de mensagem por linha ociosa</td></tr>
-  <tr><td>GPIO</td><td>PB0 = nSleep; PB1 = shutdown (pull-down externo); PC13 = botão azul; PA5 = LD2</td><td>&mdash;</td></tr>
-  <tr><td>FDCAN1</td><td>Fica para a fase 3</td><td>A Nucleo não tem transceiver CAN; precisa de um externo</td></tr>
-</tbody>
-</table>
 
 </main>
 
-<footer>AMPERA &bull; BMS &mdash; como o projeto foi feito &bull; Rev. 2.0 &bull; 2026-11-09</footer>
+<footer>AMPERA &bull; BMS &mdash; Datasheet &bull; Rev. 3.0 &bull; 2026-11-30</footer>
 </div>
 </body>
 </html>

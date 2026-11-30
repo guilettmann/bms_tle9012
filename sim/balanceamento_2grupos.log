@@ -1,0 +1,25 @@
+LTspice 26.1.1 for Windows
+Circuit: C:\Users\Win 10\Downloads\bms_tle9012\sim\balanceamento_2grupos.net
+Start Time: Wed Nov 18 15:27:59 2026
+solver = Normal
+Maximum thread count: 12
+tnom = 27
+temp = 27
+method = trap
+Direct Newton iteration succeeded in finding operating point.
+Total elapsed time: 0.378 seconds.
+Total iterations: 50355
+
+Files loaded:
+C:\Users\Win 10\Downloads\bms_tle9012\sim\balanceamento_2grupos.net
+C:\Users\Win 10\AppData\Local\LTspice\lib\cmp\standard.mos
+
+i_s1_so: I(RBAL1)=0.437355428934 at 0.001
+i_s2_so: I(RBAL2)=0.426691293716 at 0.0035
+i_fus_t1_ambos: I(RFUS1)=-0.0104371178895 at 0.002
+vs1_lida_off: V(U6,U5)=4.19978012235 at 0.0004
+vs1_lida_sos1: V(U6,U5)=4.00901927799 at 0.001
+vs1_lida_ambos: V(U6,U5)=4.10052996874 at 0.002
+vs1_lida_sos2: V(U6,U5)=4.29336131164 at 0.0035
+p_rbal1: I(RBAL1)*I(RBAL1)*9=1.72151794096 at 0.001
+t_desliga_s1: V(G1,T1)=-0.9 AT 0.00302188395431
