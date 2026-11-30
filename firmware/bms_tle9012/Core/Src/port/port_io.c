@@ -1,7 +1,7 @@
 /**
  * @file    port_io.c
- * @brief   Entradas e saidas discretas sobre a HAL. O botao azul da Nucleo e
- *          configurado pelo BSP (main.c); aqui so se trata o callback dele.
+ * @brief   Entradas e saidas discretas. Os pinos sao configurados pelo CubeMX
+ *          (.ioc, ver cfg_board.h); aqui so se escreve e se le o nivel.
  */
 
 #include "port/port_io.h"
@@ -19,47 +19,16 @@ static GPIO_PinState level(uint32_t l)
 
 void port_io_init(void)
 {
-  GPIO_InitTypeDef g = {0};
-
-  /* --- Saida de falha: estado de falha ANTES de virar saida --- */
-  CFG_FAULT_OUT_CLK_ENABLE();
-  HAL_GPIO_WritePin(CFG_FAULT_OUT_PORT, CFG_FAULT_OUT_PIN, level(CFG_FAULT_OUT_LEVEL_ON_FAULT));
-  g.Pin   = CFG_FAULT_OUT_PIN;
-  g.Mode  = GPIO_MODE_OUTPUT_PP;
-  g.Pull  = GPIO_NOPULL;
-  g.Speed = GPIO_SPEED_FREQ_LOW;
-  HAL_GPIO_Init(CFG_FAULT_OUT_PORT, &g);
-
-  /* --- LED de vida: comeca aceso (falha) ate o primeiro ciclo bom --- */
-  CFG_LED_CLK_ENABLE();
-  HAL_GPIO_WritePin(CFG_LED_PORT, CFG_LED_PIN, level(CFG_LED_LEVEL_ON));
-  g.Pin = CFG_LED_PIN;
-  HAL_GPIO_Init(CFG_LED_PORT, &g);
+  /* Falha ate o primeiro ciclo bom (o .ioc ja deve ter deixado o pino assim). */
+  port_io_set_fault(true);
+  port_io_set_led(true);
 
 #if CFG_NSLEEP_ENABLE
-  /* nSleep do TLE9015: alto ANTES de virar saida, para nunca gerar a borda de
-   * descida que manda o transceiver dormir. */
-  CFG_NSLEEP_CLK_ENABLE();
   HAL_GPIO_WritePin(CFG_NSLEEP_PORT, CFG_NSLEEP_PIN, GPIO_PIN_SET);
-  g.Pin = CFG_NSLEEP_PIN;
-  HAL_GPIO_Init(CFG_NSLEEP_PORT, &g);
 #endif
 
 #if CFG_RESET_IN_ENABLE
-  CFG_RESET_IN_CLK_ENABLE();
-  g.Pin  = CFG_RESET_IN_PIN;
-  g.Mode = GPIO_MODE_INPUT;
-  g.Pull = CFG_RESET_IN_PULL;
-  HAL_GPIO_Init(CFG_RESET_IN_PORT, &g);
   s_reset_last = true;   /* exige soltar antes do primeiro acionamento */
-#endif
-
-#if CFG_SDC_IN_ENABLE
-  CFG_SDC_IN_CLK_ENABLE();
-  g.Pin  = CFG_SDC_IN_PIN;
-  g.Mode = GPIO_MODE_INPUT;
-  g.Pull = CFG_SDC_IN_PULL;
-  HAL_GPIO_Init(CFG_SDC_IN_PORT, &g);
 #endif
 }
 

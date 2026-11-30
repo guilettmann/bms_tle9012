@@ -54,12 +54,9 @@
   #define CFG_CAN_LOOPBACK          0u
 #endif
 
-/** Bit timing: kernel = PCLK1 = 170 MHz. 170 MHz / 17 = 10 MHz (100 ns por
- *  quantum); 1 + 15 + 4 = 20 quanta = 500 kbit/s, amostragem em 80 %. */
-#define CFG_CAN_PRESCALER           17u
-#define CFG_CAN_SEG1                15u
-#define CFG_CAN_SEG2                4u
-#define CFG_CAN_SJW                 4u
+/* Bit timing, pinos e clock: no .ioc (FDCAN1). Para 500 kbit/s com o kernel em
+ * PCLK1 = 170 MHz: Prescaler 17, SJW 4, Seg1 15, Seg2 4 (20 quanta, amostra em
+ * 80 %). O .ioc tambem precisa de Std Filters Nbr >= 1 (o firmware usa 1). */
 
 /* --- IDs --- */
 #define CFG_CAN_ID_STATUS           0x600u

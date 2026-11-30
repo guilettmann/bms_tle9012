@@ -38,6 +38,12 @@
 #define CFG_CURRENT_VALID_MIN_MV    400u
 #define CFG_CURRENT_VALID_MAX_MV    4600u
 
+/* --- ADC --- */
+/** Referencia do ADC (VDDA). Sem o VREFINT no .ioc, vale o 3,3 V nominal da
+ *  placa: o erro do regulador (~1-2 %) entra direto no ganho da corrente. O zero
+ *  nao e afetado (e medido no boot). Medir o 3V3 da placa e por aqui melhora. */
+#define CFG_CURRENT_VDDA_MV         3300u
+
 /* --- Condicionamento --- */
 #define CFG_CURRENT_DIV_R_TOP_OHM     10000u  /* R5 */
 #define CFG_CURRENT_DIV_R_BOTTOM_OHM  20000u  /* R6 */

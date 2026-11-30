@@ -1,43 +1,39 @@
 /**
  * @file    port_wdg.c
- * @brief   IWDG do STM32G4: LSI (~32 kHz) / 32 = ~1 kHz, entao o reload e o
- *          proprio timeout em ms (ate 4095).
+ * @brief   Watchdog do MCU (IWDG). Configurado e ligado pelo CubeMX (.ioc:
+ *          Prescaler 32, Reload = timeout em ms, Window 4095); aqui so se le a
+ *          causa do reset, congela no depurador e se alimenta.
+ *
+ * Sem o IWDG ativado no .ioc o modulo HAL nao existe: compila, mas sem watchdog.
  */
 
 #include "port/port_wdg.h"
 #include "config/bms_config.h"
 #include "stm32g4xx_hal.h"
 
-static IWDG_HandleTypeDef s_iwdg;
-static bool               s_running;
-static uint32_t           s_csr;
+static uint32_t s_csr;
 
-_Static_assert(CFG_IWDG_TIMEOUT_MS <= 4095u, "IWDG com prescaler 32 vai ate ~4 s");
+#ifdef HAL_IWDG_MODULE_ENABLED
+extern IWDG_HandleTypeDef hiwdg;   /* main.c (CubeMX) */
+#endif
 
 void port_wdg_init(void)
 {
   s_csr = RCC->CSR;
   __HAL_RCC_CLEAR_RESET_FLAGS();
 
-#if CFG_IWDG_ENABLE
+#ifdef HAL_IWDG_MODULE_ENABLED
   /* Parado no breakpoint nao pode resetar a placa. */
   __HAL_DBGMCU_FREEZE_IWDG();
-
-  s_iwdg.Instance       = IWDG;
-  s_iwdg.Init.Prescaler = IWDG_PRESCALER_32;
-  s_iwdg.Init.Window    = IWDG_WINDOW_DISABLE;
-  s_iwdg.Init.Reload    = CFG_IWDG_TIMEOUT_MS;
-
-  s_running = (HAL_IWDG_Init(&s_iwdg) == HAL_OK);
+  (void)HAL_IWDG_Refresh(&hiwdg);
 #endif
 }
 
 void port_wdg_refresh(void)
 {
-  if (s_running)
-  {
-    (void)HAL_IWDG_Refresh(&s_iwdg);
-  }
+#ifdef HAL_IWDG_MODULE_ENABLED
+  (void)HAL_IWDG_Refresh(&hiwdg);
+#endif
 }
 
 bool port_wdg_was_reset_by_watchdog(void)

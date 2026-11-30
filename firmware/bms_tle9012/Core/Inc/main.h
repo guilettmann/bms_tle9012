@@ -60,6 +60,10 @@ void Error_Handler(void);
 /* USER CODE END EFP */
 
 /* Private defines -----------------------------------------------------------*/
+#define NSLEEP_Pin GPIO_PIN_0
+#define NSLEEP_GPIO_Port GPIOB
+#define FAULT_OUT_Pin GPIO_PIN_1
+#define FAULT_OUT_GPIO_Port GPIOB
 #define T_SWDIO_Pin GPIO_PIN_13
 #define T_SWDIO_GPIO_Port GPIOA
 #define T_SWCLK_Pin GPIO_PIN_14

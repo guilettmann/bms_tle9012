@@ -38,9 +38,10 @@
 /** Leituras do PCVM_START antes de declarar a conversao travada. */
 #define CFG_CONV_MAX_POLLS            100u
 
-/** Watchdog do MCU (IWDG). Se o laco principal travar por mais que isto, o MCU
- *  reseta e, durante o reset, a saida de falha vai para o estado de falha. */
-#define CFG_IWDG_ENABLE               1u
+/** Watchdog do MCU (IWDG, configurado no .ioc: Prescaler 32 -> ~1 kHz, entao o
+ *  Reload e o proprio timeout em ms). Se o laco principal travar por mais que
+ *  isto, o MCU reseta. Este valor so documenta e confere o ciclo: o que vale e o
+ *  Reload do .ioc, que precisa ser igual. */
 #define CFG_IWDG_TIMEOUT_MS           500u
 
 /** Pisca do LED de vida e dos LEDs de comunicacao das CSCs. */
