@@ -147,7 +147,7 @@
 <p>Também dá para passar <code>-DBMS_MODE=0</code>, <code>1</code> ou <code>2</code> nas opções do compilador e ter uma configuração de build por modo no CubeIDE.</p>
 <table><thead><tr><td></td><td>VEHICLE (0)</td><td>BENCH_EVAL (1)</td><td>SIMULATION (2)</td></tr></thead><tbody>
 <tr><td><strong>Para que serve</strong></td><td>O pack no carro</td><td>Placa de avaliação da Infineon na bancada</td><td>Só a Nucleo, sem nenhum TLE</td></tr>
-<tr><td><strong>CSCs na cadeia</strong></td><td>20</td><td>1</td><td>20 (simuladas)</td></tr>
+<tr><td><strong>CSCs na cadeia</strong></td><td>20</td><td>2</td><td>20 (simuladas)</td></tr>
 <tr><td><strong>Canais de célula</strong></td><td>5 a 11 (7 grupos)</td><td>0 a 11 (12 "células" no divisor)</td><td>5 a 11</td></tr>
 <tr><td><strong>NTCs</strong></td><td>TMP0 = placa, TMP1–4 = células</td><td>TMP0 = NTC da bancada</td><td>como VEHICLE</td></tr>
 <tr><td><strong>OV / UV</strong></td><td>4190 / 2550 mV</td><td>2000 / 500 mV</td><td>4190 / 2550 mV</td></tr>
@@ -162,7 +162,7 @@
 <p>É o firmware que vai para o carro. A cadeia tem 20 CSCs e os limites são os das células P28A com margem. Os testes que poderiam esconder uma falha real (forçar a saída em "OK", forçar balanceamento) nem são compilados. A injeção de falha pelo botão continua existindo, porque é com ela que se mostra o BMS abrindo o SDC na inspeção.</p>
 
 <h3>BENCH_EVAL</h3>
-<p>Serve para a placa de avaliação do TLE9012 da Infineon, que tem um divisor resistivo no lugar das células. Por isso os limites de tensão são baixos (2000/500 mV) e o teste de fio aberto fica desligado (o divisor dispara falso). Os jumpers X40–X44 da placa de avaliação colocam 5,1 kΩ em paralelo com o NTC; o firmware compensa isso com <code>CFG_TEMP_R_PARALLEL_OHM = 5197</code>.</p>
+<p>Serve para duas placas de avaliação do TLE9012 da Infineon em cadeia, que têm um divisor resistivo no lugar das células. Para usar uma placa só, colocar <code>CFG_CHAIN_NODES 1u</code> em <code>cfg_chain.h</code>. Por isso os limites de tensão são baixos (2000/500 mV) e o teste de fio aberto fica desligado (o divisor dispara falso). Os jumpers X40–X44 da placa de avaliação colocam 5,1 kΩ em paralelo com o NTC; o firmware compensa isso com <code>CFG_TEMP_R_PARALLEL_OHM = 5197</code>.</p>
 
 <h3>SIMULATION</h3>
 <p>Não precisa de nada além da Nucleo. O transporte da iso UART é trocado por um modelo (<code>port_sim.c</code>) que responde como 20 TLE9012 de verdade: células em torno de 3700 mV com espalhamento de 40 mV, NTCs de 10 kΩ (25 °C), e as células que estão balanceando caem 2 mV/s. A injeção de falha atua dentro do modelo, então <strong>todas</strong> as falhas podem ser testadas, inclusive as que não dá para provocar no hardware. A CAN fica em loopback: os quadros saem e voltam dentro do próprio micro, sem transceptor.</p>
@@ -252,7 +252,7 @@
 
 <h3>cfg_chain.h — a cadeia</h3>
 <table><thead><tr><td>Macro</td><td class="num">Carro / bancada</td><td>O que quer dizer</td></tr></thead><tbody>
-<tr><td class="id">CFG_CHAIN_NODES</td><td class="num">20 / 1</td><td>Quantos TLE9012 há na cadeia (máx. 38 <span class="cit">[TLE9012 DS, p. 1]</span>).</td></tr>
+<tr><td class="id">CFG_CHAIN_NODES</td><td class="num">20 / 2</td><td>Quantos TLE9012 há na cadeia (máx. 38 <span class="cit">[TLE9012 DS, p. 1]</span>).</td></tr>
 <tr><td class="id">CFG_CELL_CHANNEL_MASK</td><td class="num">0x0FE0 / 0x0FFF</td><td>Quais canais têm célula. 0x0FE0 = canais 5 a 11.</td></tr>
 <tr><td class="id">CFG_TEMP_CHANNELS</td><td class="num">5 / 1</td><td>Quantos NTCs são lidos por CSC.</td></tr>
 <tr><td class="id">CFG_CSC_PER_SLAVE</td><td class="num">4</td><td>Só para mostrar "slave x, CSC y".</td></tr>

@@ -685,7 +685,7 @@ descarrega ~0,44 A. O hardware está na seção 16; aqui fica a lógica do firmw
 <thead><tr><td>Modo</td><td>Para que serve</td><td>O que muda</td></tr></thead>
 <tbody>
   <tr><td class="id">VEHICLE</td><td>Carro</td><td>20 CSCs; testes que poderiam esconder uma falha (forçar saída, forçar balanceamento) ficam fora do binário; comandos de teste pela CAN bloqueados.</td></tr>
-  <tr><td class="id">BENCH_EVAL</td><td>Bancada com a placa de avaliação da Infineon</td><td>1 CSC, 12 "células" no divisor, limites de 2000/500 mV, fio aberto desligado, compensação do resistor de 5,1 kΩ dos NTCs.</td></tr>
+  <tr><td class="id">BENCH_EVAL</td><td>Bancada com a placa de avaliação da Infineon</td><td>2 CSCs (duas placas), 12 "células" no divisor em cada, limites de 2000/500 mV, fio aberto desligado, compensação do resistor de 5,1 kΩ dos NTCs.</td></tr>
   <tr><td class="id">SIMULATION</td><td>Só a Nucleo</td><td>A iso UART é trocada por um modelo de 20 TLE9012 que responde como os reais, inclusive com falhas; a CAN fica em loopback.</td></tr>
 </tbody>
 </table>

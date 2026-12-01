@@ -12,7 +12,7 @@
  * Topologia
  * ========================================================================== */
 #if BMS_IS_BENCH
-  #define CFG_CHAIN_NODES             1u      /* uma placa de avaliacao          */
+  #define CFG_CHAIN_NODES             2u      /* duas placas de avaliacao        */
   #define CFG_CELL_CHANNEL_MASK       0x0FFFu /* 12 celulas no divisor           */
   #define CFG_TEMP_CHANNELS           1u      /* so o TMP0 tem NTC na bancada    */
 #else

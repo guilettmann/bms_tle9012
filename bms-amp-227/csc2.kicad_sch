@@ -26575,7 +26575,7 @@
 				)
 			)
 		)
-		(property "Value" "T14"
+		(property "Value" "T21"
 			(at 149.86 105.41 0)
 			(show_name no)
 			(do_not_autoplace no)
