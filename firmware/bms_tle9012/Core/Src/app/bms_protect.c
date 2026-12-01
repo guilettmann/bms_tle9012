@@ -10,6 +10,7 @@
 #include "app/bms_temp.h"
 #include "drivers/tle9012_regs.h"
 #include "port/port_wdg.h"
+#include "port/port_io.h"
 
 #include <stddef.h>
 
@@ -345,6 +346,11 @@ void bms_protect_evaluate(uint32_t now_ms)
   eval_gen_bit(FAULT_IC_PS_SLEEP,      TLE9012_DIAG_PS_ERR_SLEEP, now_ms, NULL);
   eval_gen_bit(FAULT_BAL_OVERCURRENT,  TLE9012_DIAG_BAL_ERR_OC,   now_ms, s_bal_oc);
   eval_gen_bit(FAULT_BAL_UNDERCURRENT, TLE9012_DIAG_BAL_ERR_UC,   now_ms, s_bal_uc);
+
+  /* --- Pinos de erro do TLE9015 (caminho por hardware, nao depende da leitura
+   *     dos registradores dos TLE9012) --- */
+  bms_fault_set(FAULT_CHAIN_HW_ERR, port_io_err_ext(), NO_CTX, NO_CTX);
+  bms_fault_set(FAULT_TLE9015_ERR,  port_io_err_loc(), NO_CTX, NO_CTX);
 
   /* --- Sistema --- */
   bms_fault_set(FAULT_PARAMS_DEFAULT, bms.sys.params_from_flash == 0u, NO_CTX, NO_CTX);

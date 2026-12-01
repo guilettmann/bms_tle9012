@@ -64,12 +64,18 @@ void Error_Handler(void);
 #define NSLEEP_GPIO_Port GPIOB
 #define FAULT_OUT_Pin GPIO_PIN_1
 #define FAULT_OUT_GPIO_Port GPIOB
+#define ERR_loc_Pin GPIO_PIN_10
+#define ERR_loc_GPIO_Port GPIOB
+#define ERR_ext_Pin GPIO_PIN_8
+#define ERR_ext_GPIO_Port GPIOA
 #define T_SWDIO_Pin GPIO_PIN_13
 #define T_SWDIO_GPIO_Port GPIOA
 #define T_SWCLK_Pin GPIO_PIN_14
 #define T_SWCLK_GPIO_Port GPIOA
 #define T_SWO_Pin GPIO_PIN_3
 #define T_SWO_GPIO_Port GPIOB
+#define SDC_3V3_Pin GPIO_PIN_4
+#define SDC_3V3_GPIO_Port GPIOB
 
 /* USER CODE BEGIN Private defines */
 

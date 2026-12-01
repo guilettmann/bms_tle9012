@@ -7,13 +7,17 @@
  * Aqui ficam so os pinos que o firmware LE ou ESCREVE em tempo de execucao, e
  * eles precisam bater com o .ioc. Checklist do .ioc (NUCLEO-G491RE):
  *
- *   PB1   GPIO_Output, nivel inicial HIGH        saida de falha
+ *   PB1   GPIO_Output, nivel inicial LOW         saida BMS_OK (alto = OK, baixo = falha)
  *   PB0   GPIO_Output, nivel inicial HIGH        nSleep do TLE9015
  *   PA5   LD2 (BSP da Nucleo)                    LED de vida
  *   PC4/PC5  USART1 2 Mbit/s, MSB first, DMA     iso UART
  *   PA0   ADC1_IN1, 1 rank, continuo, oversampling x16, DMA1_Ch3 circular
  *   PA11/PA12  FDCAN1, 500 kbit/s (17/4/15/4), 1 filtro padrao, auto-retransmissao
  *   IWDG  Prescaler 32, Reload 500 (= CFG_IWDG_TIMEOUT_MS), Window 4095
+ *   PB4   GPIO_Input                             SDC_3V3 (estado do SDC), placa master
+ *   PA8   GPIO_Input, pull-down                  ERR_ext do TLE9015, placa master
+ *   PB10  GPIO_Input, pull-down                  ERR_loc do TLE9015, placa master
+ *   SYS   Debug = Serial Wire (libera o PB4)
  */
 
 #ifndef CFG_BOARD_H
@@ -24,26 +28,27 @@
 /* ==========================================================================
  * Saida de falha (vai para a placa auxiliar do SDC)
  * ==========================================================================
- * Contrato com a placa auxiliar: linha em 0 V = OK, 12 V = FALHA.
+ * Contrato com a placa auxiliar (definido pelo usuario em 01/12/2026), igual a
+ * saida OK do IMD: linha BMS_OKS em ALTO = OK, BAIXA ou solta = FALHA. A entrada
+ * da auxiliar tem pull-down de 1 k (R207) e precisa que o BMS FORNECA ~11 mA.
  *
- * Fail-safe: na placa master, este pino comanda um transistor (dreno aberto) que
- * PUXA a linha para 0 V enquanto esta tudo OK; o pull-up de 10 k para 12 V fica
- * na auxiliar. MCU morto, travado (IWDG) ou em reset => transistor desligado =>
- * linha sobe => falha. Por isso o nivel do PINO depende de como ele aciona o
- * transistor:
+ * Na placa master, saida high-side com bipolares (fail-safe):
+ *   PB1 -> 4k7 -> base do Q1 BC847 (NPN, 100 k base-terra); coletor do Q1 -> 4k7
+ *   -> base do Q2 BC857 (PNP, emissor em 12 V, 10 k base-emissor); coletor do
+ *   Q2 = BMS_OKS.
+ *   pino ALTO  -> Q1 e Q2 conduzem -> linha ~11 V -> OK
+ *   pino BAIXO -> Q1 e Q2 abertos  -> linha 0 V   -> FALHA
+ * Micro em reset, sem firmware, travado (o IWDG reseta) ou sem energia: pino
+ * solto, os 100 k desligam o Q1 -> FALHA. Por isso o pino fica BAIXO na falha
+ * (valor abaixo em 0) e o nivel inicial do PB1 no .ioc e LOW.
  *
- *   Pino direto na auxiliar (bancada, medindo no pino):  FAULT = nivel ALTO
- *   Pino no gate de um NMOS que afunda a linha:          FAULT = nivel BAIXO
- *
- * Em qualquer caso a LINHA vai a alto na falha. No .ioc, o nivel inicial do pino
- * deve ser o de FALHA (HIGH, com o valor abaixo em 1), para o boot nunca passar
- * um instante em "OK".
+ * Na bancada, medindo direto no PB1: alto = OK, baixo = falha.
  */
 #define CFG_FAULT_OUT_PORT            GPIOB
 #define CFG_FAULT_OUT_PIN             GPIO_PIN_1
 
 /** Nivel do PINO com falha ativa: 1 = alto, 0 = baixo (ver acima). */
-#define CFG_FAULT_OUT_LEVEL_ON_FAULT  1u
+#define CFG_FAULT_OUT_LEVEL_ON_FAULT  0u
 
 /* ==========================================================================
  * iso UART (USART1 do .ioc)
@@ -89,11 +94,39 @@
 #define CFG_RESET_IN_LEVEL_ACTIVE   0u
 
 /** Leitura do estado do SDC (EV.8.3.3: sem balanceamento com o SDC aberto).
- *  Sem esta entrada, o firmware usa a propria saida de falha como estado do SDC. */
-#define CFG_SDC_IN_ENABLE           0u
-#define CFG_SDC_IN_PORT             GPIOC
-#define CFG_SDC_IN_PIN              GPIO_PIN_1
+ *  Sinal SDC_3V3 da placa master no D5 = PB4 (o PB4 so fica livre com o Debug
+ *  do .ioc em Serial Wire, nao JTAG). Alto = SDC fechado.
+ *  Ligada so no modo VEHICLE: na bancada a Nucleo nao tem esse sinal, e sem a
+ *  entrada o firmware usa a propria saida de falha como estado do SDC. */
+#if BMS_IS_VEHICLE
+  #define CFG_SDC_IN_ENABLE         1u
+#else
+  #define CFG_SDC_IN_ENABLE         0u
+#endif
+#define CFG_SDC_IN_PORT             GPIOB
+#define CFG_SDC_IN_PIN              GPIO_PIN_4
 #define CFG_SDC_IN_LEVEL_CLOSED     1u
+
+/** Saidas de erro do TLE9015, ativas em ALTO, no nivel do VIO = 3,3 V
+ *  [DS15, PRQ-709/710, p. 22]. Precisam de pull-down (externo ou no .ioc), para
+ *  nao flutuar com o TLE9015 dormindo.
+ *   ERR_ext (D7 = PA8): erro de qualquer TLE9012 da cadeia, que sobe pela iso
+ *     UART por hardware (EMM, cfg_chain.h), sem depender da leitura de
+ *     registradores -> falha CHAIN_HW_ERR (TRIP).
+ *   ERR_loc (D6 = PB10): erro do proprio TLE9015 -> falha TLE9015_ERR (WARN).
+ *  Ligadas so no modo VEHICLE (na bancada o adaptador do TLE9015 nao tem esses
+ *  fios ate a Nucleo). */
+#if BMS_IS_VEHICLE
+  #define CFG_ERR_EXT_ENABLE        1u
+  #define CFG_ERR_LOC_ENABLE        1u
+#else
+  #define CFG_ERR_EXT_ENABLE        0u
+  #define CFG_ERR_LOC_ENABLE        0u
+#endif
+#define CFG_ERR_EXT_PORT            GPIOA
+#define CFG_ERR_EXT_PIN             GPIO_PIN_8
+#define CFG_ERR_LOC_PORT            GPIOB
+#define CFG_ERR_LOC_PIN             GPIO_PIN_10
 
 /** Botao de teste (B1 da Nucleo, PC13, configurado pelo BSP com interrupcao).
  *  Cada toque avanca o modo de injecao de falha (cfg_test.h). */

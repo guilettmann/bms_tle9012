@@ -25,6 +25,12 @@ bool port_io_reset_pressed(void);
 /** Estado do SDC. Sem a entrada configurada, devolve @p fallback_closed. */
 bool port_io_sdc_closed(bool fallback_closed);
 
+/** ERR_ext do TLE9015 em alto (erro de algum TLE9012). false sem a entrada. */
+bool port_io_err_ext(void);
+
+/** ERR_loc do TLE9015 em alto (erro do proprio TLE9015). false sem a entrada. */
+bool port_io_err_loc(void);
+
 /** Toques do botao de teste desde a ultima chamada (contado na interrupcao). */
 unsigned port_io_test_button_presses(void);
 

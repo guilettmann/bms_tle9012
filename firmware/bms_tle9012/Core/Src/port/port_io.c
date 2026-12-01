@@ -75,6 +75,24 @@ bool port_io_sdc_closed(bool fallback_closed)
 #endif
 }
 
+bool port_io_err_ext(void)
+{
+#if CFG_ERR_EXT_ENABLE
+  return HAL_GPIO_ReadPin(CFG_ERR_EXT_PORT, CFG_ERR_EXT_PIN) == GPIO_PIN_SET;
+#else
+  return false;
+#endif
+}
+
+bool port_io_err_loc(void)
+{
+#if CFG_ERR_LOC_ENABLE
+  return HAL_GPIO_ReadPin(CFG_ERR_LOC_PORT, CFG_ERR_LOC_PIN) == GPIO_PIN_SET;
+#else
+  return false;
+#endif
+}
+
 unsigned port_io_test_button_presses(void)
 {
   __disable_irq();

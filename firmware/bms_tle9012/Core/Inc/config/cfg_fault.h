@@ -59,12 +59,14 @@
   X(IC_ADC,             1u,    0u,    0u,  1u, FA_TRIP,    "Erro de ADC do TLE9012")               \
   X(IC_INTERNAL,        1u,    0u,    0u,  1u, FA_TRIP,    "Erro interno do TLE9012")              \
   X(IC_REG_CRC,         1u,    0u,    0u,  1u, FA_TRIP,    "Erro de CRC de registrador do TLE9012") \
+  X(CHAIN_HW_ERR,       CFG_ERR_EXT_ENABLE, 200u, 0u, 1u, FA_TRIP, "Erro na cadeia pelo pino ERR do TLE9015") \
   X(BOARD_OT,           1u,    0u, 5000u,  0u, FA_BAL_OFF, "Placa quente: balanceamento cortado")  \
   X(BOARD_NTC,          1u, 1000u,    0u,  0u, FA_BAL_OFF, "NTC de placa sem leitura valida")      \
   X(BAL_OVERCURRENT,    1u,    0u,    0u,  1u, FA_BAL_OFF, "Sobrecorrente de balanceamento")       \
   X(BAL_UNDERCURRENT,   1u,    0u,    0u,  0u, FA_WARN,    "Subcorrente de balanceamento")         \
   X(CELL_DELTA,         1u, 5000u, 5000u,  0u, FA_WARN,    "Desbalanceamento acima do aviso")      \
   X(IC_PS_SLEEP,        1u,    0u,    0u,  0u, FA_WARN,    "PS_ERR_SLEEP do TLE9012")              \
+  X(TLE9015_ERR,        CFG_ERR_LOC_ENABLE, 200u, 1000u, 0u, FA_WARN, "Erro local do TLE9015 (pino ERR_loc)") \
   X(CURRENT_SENSOR,     1u,  500u, 1000u,  0u, FA_WARN,    "Sensor de corrente fora da faixa ou sem zero") \
   X(PARAMS_DEFAULT,     1u,    0u,    0u,  0u, FA_WARN,    "Parametros da flash invalidos: usando default") \
   X(MCU_RESET,          1u,    0u,    0u,  1u, FA_WARN,    "MCU reiniciou pelo watchdog")          \
