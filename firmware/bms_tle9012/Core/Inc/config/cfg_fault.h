@@ -32,6 +32,16 @@
 #define FA_BAL_OFF   1u
 #define FA_TRIP      2u
 
+/** NTC aberto/em curto/sem leitura. Na bancada o NTC pode nao estar ligado em
+ *  todas as placas de avaliacao, entao a falha fica desligada nesse modo; a
+ *  condicao continua visivel em bms.fault.cond[FAULT_TEMP_SENSOR]. No carro e
+ *  na simulacao ela e obrigatoria (EV.8.3.4d). */
+#if BMS_IS_BENCH
+  #define CFG_FAULT_TEMP_SENSOR_EN  0u
+#else
+  #define CFG_FAULT_TEMP_SENSOR_EN  1u
+#endif
+
 /*        ID            EN  SET_MS CLR_MS LATCH ACTION      descricao                              */
 #define BMS_FAULT_TABLE(X) \
   X(COMM_LOSS,          1u,    0u,    0u,  1u, FA_TRIP,    "Perda de comunicacao com a cadeia")    \
@@ -43,7 +53,7 @@
   X(CELL_OT,            1u,    0u,    0u,  1u, FA_TRIP,    "Sobretemperatura de celula")           \
   X(TEMP_HW_OT,         1u,    0u,    0u,  1u, FA_TRIP,    "Sobretemperatura detectada pelo CI")   \
   X(OPEN_WIRE,          1u,  200u,    0u,  1u, FA_TRIP,    "Fio de celula aberto (fusivel)")       \
-  X(TEMP_SENSOR,        1u, 1000u,    0u,  1u, FA_TRIP,    "NTC de celula aberto, em curto ou sem leitura") \
+  X(TEMP_SENSOR,        CFG_FAULT_TEMP_SENSOR_EN, 1000u,    0u,  1u, FA_TRIP,    "NTC de celula aberto, em curto ou sem leitura") \
   X(CELL_UT,            1u,    0u,    0u,  1u, FA_TRIP,    "Subtemperatura de celula")             \
   X(IC_INT_OT,          1u,    0u,    0u,  1u, FA_TRIP,    "Sobretemperatura interna do TLE9012")  \
   X(IC_ADC,             1u,    0u,    0u,  1u, FA_TRIP,    "Erro de ADC do TLE9012")               \
