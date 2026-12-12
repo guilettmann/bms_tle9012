@@ -1,4 +1,16 @@
 # ---------------------------------------------------------------------------
+# O repositorio tem so o firmware e a PCB. Qualquer outra coisa na raiz
+# (docs, simulacoes, KiCad antigo, scripts) fica apenas no computador local.
+# ---------------------------------------------------------------------------
+/*
+!/firmware/
+!/pcb/
+!/README.md
+!/LICENSE
+!/.gitignore
+!/.gitattributes
+
+# ---------------------------------------------------------------------------
 # STM32CubeIDE — saida de build
 # ---------------------------------------------------------------------------
 Debug/
@@ -23,25 +35,14 @@ RemoteSystemsTempFiles/
 *.bak
 
 # ---------------------------------------------------------------------------
-# Documentacao de fornecedor
+# Altium: historico, logs e arquivos gerados
 # ---------------------------------------------------------------------------
-# Manuais, datasheets e esquematicos de fabricante nao vao para o
-# repositorio: sao material com copyright de terceiros (alguns marcados
-# como confidenciais). O relatorio cita cada um pelo nome e revisao;
-# baixar do site de cada fabricante e colocar em docs/.
-# Unico PDF versionado: o proprio relatorio.
-docs/*.pdf
-!docs/relatorio_estrutura_software_bms.pdf
-!docs/guia_uso_bms.pdf
-
-# ---------------------------------------------------------------------------
-# KiCad: historico local, travas, backups e preferencias de quem abriu
-# ---------------------------------------------------------------------------
-**/.history/
-*.lck
-*-backups/
-fp-info-cache
-*.kicad_prl
+History/
+__Previews/
+Project Logs*/
+Project Outputs*/
+*.PrjPcbStructure
+*.PcbDoc.htm
 
 # ---------------------------------------------------------------------------
 # Sistema operacional
@@ -57,8 +58,3 @@ desktop.ini
 #   *.ld                 -> linker scripts, alterados na fase 4
 #   Drivers/             -> HAL/CMSIS gerados; necessarios para compilar
 # ---------------------------------------------------------------------------
-
-# ---------------------------------------------------------------------------
-# Imagens da placa (renders, exports e artes de origem): ficam so locais
-# ---------------------------------------------------------------------------
-bms-amp-227/imagens/
