@@ -30,11 +30,24 @@
 /**
  * Faixa do diagnostico de fio aberto (OL_THR_MIN / OL_THR_MAX, passos de 20 mV,
  * UM Tab. 13-16). Ignorado se CFG_OPEN_LOAD_ENABLE = 0.
- * VALOR A AJUSTAR EM BANCADA COM CELULAS REAIS: 60/220 foram os que dispararam
- * no divisor da placa de avaliacao, nao sao valores validados para o pack.
+ *
+ * Placa de avaliacao: balanceamento INTERNO, a queda e I_OL x R_F, e valem os
+ * 60/220 mV do manual (UM 3.2.3, p. 53).
+ *
+ * Slave: PMOS EXTERNO. O teste puxa o Gn, o PMOS liga e passa a corrente do R_BAL
+ * (~0,35 A) pelo fio, fusivel e trilha da tomada. Com o fio bom a queda fica em
+ * dezenas a poucas centenas de mV e pode ser menor que 60 mV; com o fio aberto a
+ * leitura do grupo cai mais de 1 V. Por isso o minimo fica desligado (0) e o
+ * maximo em 1 V.
+ * VALORES CALCULADOS: CONFIRMAR NA SLAVE MONTADA, desconectando uma tomada.
  */
-#define CFG_OL_MIN_MV               60u
-#define CFG_OL_MAX_MV               220u
+#if BMS_IS_BENCH
+  #define CFG_OL_MIN_MV             60u
+  #define CFG_OL_MAX_MV             220u
+#else
+  #define CFG_OL_MIN_MV             0u
+  #define CFG_OL_MAX_MV             1000u
+#endif
 
 /** Aviso de desbalanceamento: diferenca entre a maior e a menor celula do pack.
  *  So aviso (nao abre o SDC) -- ver cfg_fault.h. */

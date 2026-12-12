@@ -3,9 +3,11 @@
  * @brief   Balanceamento passivo externo (PMOS + R_BAL) e seu controle termico.
  *          Valores DEFAULT (a tabela de parametros pode sobrescrever).
  *
- * Hardware (secao 14 do relatorio): 2 x 18 ohm em paralelo = 9 ohm por grupo;
- * ~0,47 A e ~2 W por grupo a 4,2 V. Com o pack inteiro ligado seriam ~55 W,
+ * Hardware: um resistor de 12 ohm (2512, 2 W) por grupo;
+ * ~0,35 A e ~1,47 W por grupo a 4,2 V (74 % da nominal; abaixo do orcamento
+ * de 1,5 W por CSC). Com o pack inteiro ligado seriam ~41 W,
  * que o container fechado nao aguenta: quem decide quanto usar e o firmware (D40).
+ * (Ate a slave 105 x 80 eram 2 x 18 ohm em paralelo = 9 ohm por grupo.)
  *
  * O TLE9012 desliga o balanceamento sozinho durante a medicao (MEAS_CTRL.PBOFF,
  * [DS12, sec. 13, p. 42-43]) -- o driver sempre mede com PBOFF = 1.
@@ -23,8 +25,8 @@
   #define CFG_BAL_ENABLE_DEFAULT    1u
 #endif
 
-/** Resistencia de balanceamento por grupo, em miliohms (2 x 18 em paralelo). */
-#define CFG_BAL_R_MOHM              9000u
+/** Resistencia de balanceamento por grupo, em miliohms (um 12 ohm, 2512 de 2 W). */
+#define CFG_BAL_R_MOHM              12000u
 
 /** Comeca a balancear uma celula quando ela passa a menor do pack por mais que
  *  START; para quando a diferenca cai abaixo de STOP (histerese). */
