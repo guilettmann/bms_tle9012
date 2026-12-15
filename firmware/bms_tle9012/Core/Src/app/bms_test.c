@@ -30,7 +30,7 @@ static struct
 static const char *const s_inject_name[TEST_INJECT_COUNT] =
 {
   "NONE", "CELL_OV", "CELL_UV", "CELL_OT", "CELL_UT", "OPEN_WIRE",
-  "TEMP_SENSOR", "COMM_LOSS", "OVERCURRENT"
+  "TEMP_SENSOR", "COMM_LOSS", "OVERCURRENT", "FUSIBLE_LINK"
 };
 
 void bms_test_init(void)
@@ -162,6 +162,10 @@ static uint8_t apply_sim(uint8_t type, uint8_t n)
       bms_sim.current_ma = ((int32_t)bms.params.cur_dis_max_a + 20) * 1000;
       return TEST_STATUS_OK;
 
+    case TEST_INJECT_FUSIBLE_LINK:
+      bms.chain.thr.link_pct = CFG_TEST_INJECT_LINK_PCT;
+      return TEST_STATUS_OK;
+
     default:
       s_undo.kind = TEST_INJECT_NONE;
       return TEST_STATUS_OK;
@@ -246,6 +250,11 @@ static uint8_t apply_hw(uint8_t type, uint8_t n)
     case TEST_INJECT_TEMP_SENSOR:
     case TEST_INJECT_OVERCURRENT:   /* exigem abrir o NTC / passar corrente de verdade */
       return TEST_STATUS_UNSUPPORTED;
+
+    case TEST_INJECT_FUSIBLE_LINK:
+      /* Limite abaixo da relacao de um pack bom (~100 %). */
+      t->link_pct = CFG_TEST_INJECT_LINK_PCT;
+      return TEST_STATUS_OK;
 
     case TEST_INJECT_COMM_LOSS:
       /* O CI dorme de verdade: a comunicacao cai e a recuperacao automatica e

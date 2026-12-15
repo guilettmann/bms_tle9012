@@ -20,6 +20,10 @@ static uint8_t  s_up;
 static uint32_t s_t_status, s_t_pack, s_t_temp, s_t_faults, s_t_bal, s_t_ver, s_t_mux, s_t_cur;
 static uint16_t s_cell_frame;
 static uint16_t s_temp_frame;
+#if CFG_SOC_ENABLE
+static uint32_t s_t_soc, s_t_rint;
+static uint16_t s_r_frame;
+#endif
 static uint8_t  s_alive;
 
 /* ==========================================================================
@@ -132,6 +136,53 @@ static void send_current(void)
   put16(&d[4], bms.cur.sensor_mv);
   d[6] = (uint8_t)(((bms.cur.valid != 0u) ? 0x01u : 0u) | ((bms.cur.zeroed != 0u) ? 0x02u : 0u));
   tx(CFG_CAN_ID_CURRENT, d, 8u);
+}
+#endif
+
+#if CFG_SOC_ENABLE
+static void send_soc(void)
+{
+  uint8_t d[8];
+  put16(&d[0], bms.soc.min_pm);
+  put16(&d[2], bms.soc.mean_pm);
+  put16(&d[4], bms.soc.max_pm);
+  d[6] = sat8(bms.soc.sigma_pm / 5u);
+  d[7] = (uint8_t)(((bms.soc.valid != 0u) ? 0x01u : 0u) | ((bms.soc.r_steps != 0u) ? 0x02u : 0u));
+  tx(CFG_CAN_ID_SOC, d, 8u);
+}
+
+static void send_rint(void)
+{
+  uint8_t d[8];
+  put16(&d[0], bms.soc.r_mean_uohm);
+  put16(&d[2], bms.soc.r_max_uohm);
+  d[4] = sat8(bms.soc.r_max_idx);
+  put16(&d[5], (uint16_t)((bms.soc.r_steps > 0xFFFFu) ? 0xFFFFu : bms.soc.r_steps));
+  d[7] = sat8(bms.soc.min_idx);
+  tx(CFG_CAN_ID_RINT, d, 8u);
+}
+
+static void send_link(void)
+{
+  uint8_t d[8] = {0};
+  put16(&d[0], bms.soc.link_max_pct);
+  d[2] = sat8(bms.soc.link_idx);
+  d[3] = sat8(bms.chain.thr.link_pct);
+  tx(CFG_CAN_ID_LINK, d, 8u);
+}
+
+static void send_cell_r(void)
+{
+  uint8_t d[8] = {0};
+  d[0] = (uint8_t)s_r_frame;
+  for (uint8_t j = 0u; j < 3u; j++)
+  {
+    const uint16_t g = (uint16_t)((s_r_frame * 3u) + j);
+    put16(&d[1u + (2u * j)], (g < CFG_TOTAL_CELLS)
+          ? bms.soc.r_uohm[g / CFG_CELLS_PER_NODE][g % CFG_CELLS_PER_NODE] : 0u);
+  }
+  tx(CFG_CAN_ID_CELLR, d, 7u);
+  s_r_frame = (uint16_t)((s_r_frame + 1u) % CELL_FRAMES);
 }
 #endif
 
@@ -334,5 +385,15 @@ void bms_can_service(uint32_t now_ms)
 #else
   (void)s_t_cur;
 #endif
-  if (port_time_elapsed(&s_t_mux,    now_ms, CFG_CAN_MUX_PERIOD_MS))     { send_mux();     }
+#if CFG_SOC_ENABLE
+  if (port_time_elapsed(&s_t_soc,    now_ms, CFG_CAN_PERIOD_SOC_MS))     { send_soc();     }
+  if (port_time_elapsed(&s_t_rint,   now_ms, CFG_CAN_PERIOD_RINT_MS))    { send_rint(); send_link(); }
+#endif
+  if (port_time_elapsed(&s_t_mux,    now_ms, CFG_CAN_MUX_PERIOD_MS))
+  {
+    send_mux();
+#if CFG_SOC_ENABLE
+    if (bms.soc.valid != 0u) { send_cell_r(); }
+#endif
+  }
 }

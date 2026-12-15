@@ -27,7 +27,7 @@
 /** Marca e versao do formato. Mudou a struct bms_params_t? Incrementar a versao:
  *  copias de versao diferente sao ignoradas e o firmware volta aos defaults. */
 #define CFG_PARAMS_MAGIC            0x424D5350u  /* "BMSP" */
-#define CFG_PARAMS_VERSION          2u
+#define CFG_PARAMS_VERSION          3u
 
 /* ==========================================================================
  * Tabela de parametros alteraveis sem recompilar
@@ -63,6 +63,9 @@
   X(0x24u, bal_budget_mw,         uint16_t, CFG_BAL_BUDGET_MW_PER_CSC,     0,  15000) \
   X(0x25u, bal_max_groups,        uint8_t,  CFG_BAL_MAX_GROUPS_PER_CSC,    0,     12) \
   X(0x30u, cur_dis_max_a,         uint16_t, CFG_CURRENT_DIS_MAX_A,         1,    375) \
-  X(0x31u, cur_chg_max_a,         uint16_t, CFG_CURRENT_CHG_MAX_A,         1,    375)
+  X(0x31u, cur_chg_max_a,         uint16_t, CFG_CURRENT_CHG_MAX_A,         1,    375) \
+  X(0x40u, soc_cap_mah,           uint16_t, CFG_SOC_CAP_MAH,            1000,  20000) \
+  X(0x41u, soc_r0_uohm,           uint16_t, CFG_SOC_R0_UOHM,             500,  50000) \
+  X(0x42u, link_pct,              uint16_t, CFG_SOC_LINK_PCT,           110,    200)
 
 #endif /* CFG_PARAMS_H */

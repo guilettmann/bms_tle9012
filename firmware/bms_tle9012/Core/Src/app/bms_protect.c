@@ -336,6 +336,8 @@ void bms_protect_evaluate(uint32_t now_ms)
   eval_voltage();
   eval_temperature(now_ms);
   eval_current();
+  bms_fault_set(FAULT_FUSIBLE_LINK, bms.soc.link_max_pct >= bms.chain.thr.link_pct,
+                (uint8_t)(bms.soc.link_idx / CFG_CELLS_PER_NODE), (uint8_t)(bms.soc.link_idx % CFG_CELLS_PER_NODE));
 
   /* --- Flags do CI --- */
   eval_gen_bit(FAULT_OPEN_WIRE,        TLE9012_DIAG_OL_ERR,       now_ms, NULL);

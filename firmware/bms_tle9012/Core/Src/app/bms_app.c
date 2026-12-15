@@ -16,6 +16,7 @@
 #include "app/bms_test.h"
 #include "app/bms_can.h"
 #include "app/bms_current.h"
+#include "app/bms_soc.h"
 #include "port/port_time.h"
 #include "port/port_wdg.h"
 #include "port/port_io.h"
@@ -87,6 +88,7 @@ static void cycle(uint32_t now)
     bms_meas_update_age(now);
   }
   bms_temp_update_age(now);
+  bms_soc_cycle(now);
 
   /* Pronto = primeira vez com cadeia de pe, tensao valida e temperatura lida. */
   if ((bms.sys.ready == 0u) && (bms.chain.ready != 0u) && (bms.meas.valid != 0u) &&

@@ -25,6 +25,7 @@
 /** Margem usada para mover limiares para o outro lado da medida. */
 #define CFG_TEST_INJECT_MARGIN_MV     200u
 #define CFG_TEST_INJECT_MARGIN_DC     50     /* 5,0 C */
+#define CFG_TEST_INJECT_LINK_PCT      90u    /* pack bom fica em ~100 %          */
 
 /* ==========================================================================
  * Forcamento de saidas (teste de hardware)

@@ -57,6 +57,7 @@ void bms_chain_refresh_thresholds(void)
   t->cell_ut_enable   = p->cell_ut_enable;
   t->cell_ut_dc       = p->cell_ut_dc;
   t->cell_ut_clear_dc = p->cell_ut_clear_dc;
+  t->link_pct         = p->link_pct;
   t->hw_ot_dc         = CFG_HW_OT_DC;
   t->hw_ot_result     = hw_ot_result(t->hw_ot_dc);
 

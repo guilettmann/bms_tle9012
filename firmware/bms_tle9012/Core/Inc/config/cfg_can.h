@@ -34,10 +34,21 @@
  *   b0..1 corrente filtrada (0,1 A, int16, + = descarga)   b2..3 corrente instantanea (0,1 A)
  *   b4..5 tensao na saida do sensor (mV)   b6 flags: bit0 valida, bit1 zero medido no boot
  *   b7 reservado
+ * SOC      0x606  100 ms   (decimos de %)
+ *   b0..1 SOC da menor celula   b2..3 SOC medio   b4..5 SOC da maior celula
+ *   b6 duvida do SOC medio (0,5 %/bit)   b7 flags: bit0 valido, bit1 resistencia ja medida
+ * RINT     0x607  500 ms   resistencia interna do grupo, 1 micro-ohm/bit
+ *   b0..1 media   b2..3 maior   b4 indice global da maior   b5..6 degraus de corrente usados
+ *   b7 indice global da celula de menor SOC
+ * LINK     0x608  500 ms   fusible link
+ *   b0..1 maior relacao resistencia do grupo / media (%)   b2 indice global do grupo
+ *   b3 limite em uso (%)
  * CELLS    0x610  multiplexada: b0 indice do quadro k, b1..6 celulas 3k, 3k+1, 3k+2
  * TEMPS    0x611  multiplexada: b0 indice do quadro k, b1..6 sensores 3k, 3k+1, 3k+2
  * BALMASK  0x612  500 ms, um quadro por no: b0 no, b1..2 celulas balanceando
  *                 (bit k = celula k do no, na mesma ordem do CELLS)
+ * CELLR    0x613  multiplexada, 1 quadro a cada 20 ms: b0 indice do quadro k,
+ *                 b1..6 resistencia das celulas 3k, 3k+1, 3k+2 (micro-ohm)
  * VERSION  0x6FE  1000 ms: b0..2 versao, b3 modo, b4 nos, b5 celulas por no,
  *                 b6 canais de temperatura por no, b7 canal do NTC de placa (0xFF = nenhum)
  *
@@ -80,9 +91,13 @@
 #define CFG_CAN_ID_FAULTS           0x603u
 #define CFG_CAN_ID_BALANCE          0x604u
 #define CFG_CAN_ID_CURRENT          0x605u
+#define CFG_CAN_ID_SOC              0x606u
+#define CFG_CAN_ID_RINT             0x607u
+#define CFG_CAN_ID_LINK             0x608u
 #define CFG_CAN_ID_CELLS            0x610u
 #define CFG_CAN_ID_TEMPS            0x611u
 #define CFG_CAN_ID_BALMASK          0x612u
+#define CFG_CAN_ID_CELLR            0x613u
 #define CFG_CAN_ID_VERSION          0x6FEu
 #define CFG_CAN_ID_CMD              0x6F0u
 #define CFG_CAN_ID_ACK              0x6F1u
@@ -94,6 +109,8 @@
 #define CFG_CAN_PERIOD_FAULTS_MS    500u
 #define CFG_CAN_PERIOD_BALANCE_MS   500u
 #define CFG_CAN_PERIOD_CURRENT_MS   100u
+#define CFG_CAN_PERIOD_SOC_MS       100u
+#define CFG_CAN_PERIOD_RINT_MS      500u
 #define CFG_CAN_PERIOD_VERSION_MS   1000u
 
 /** Quadros multiplexados de celulas e de temperaturas: quantos por rodada e de

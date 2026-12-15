@@ -12,6 +12,7 @@
  *   cfg_temp.h     NTCs: tipo por canal, curvas, limites de temperatura
  *   cfg_balance.h  balanceamento: R_BAL, alvo, orcamento, derating
  *   cfg_current.h  sensor de corrente do pack (LEM HO 150-S), escala e limites
+ *   cfg_soc.h      dados da celula para o SOC e a resistencia interna
  *   cfg_fault.h    tabela de falhas (debounce, trava, acao, prioridade)
  *   cfg_can.h      mapa CAN, bit timing, comandos
  *   cfg_params.h   tabela de parametros na flash
@@ -32,6 +33,7 @@
 #include "cfg_temp.h"
 #include "cfg_balance.h"
 #include "cfg_current.h"
+#include "cfg_soc.h"
 #include "cfg_fault.h"
 #include "cfg_can.h"
 #include "cfg_params.h"

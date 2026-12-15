@@ -57,6 +57,12 @@ static int32_t uv_to_ma(int32_t sensor_uv)
   return (int32_t)((CFG_CURRENT_SIGN * delta * 1000) / CFG_CURRENT_SENS_UV_PER_A);
 }
 
+static bool in_range(int32_t sensor_uv)
+{
+  return (sensor_uv >= ((int32_t)CFG_CURRENT_VALID_MIN_MV * 1000)) &&
+         (sensor_uv <= ((int32_t)CFG_CURRENT_VALID_MAX_MV * 1000));
+}
+
 /** Mede o zero; aceita so se cair perto do nominal (senao havia corrente). */
 static void measure_zero(void)
 {
@@ -110,6 +116,26 @@ void bms_current_init(void)
   s_last_ms = port_time_ms();
 }
 
+int64_t bms_current_charge_mams(void)
+{
+  return s_charge_mams;
+}
+
+bool bms_current_read_now(int32_t *ma)
+{
+#if CFG_CURRENT_ENABLE
+  const int32_t uv = read_sensor_uv();
+
+  if (in_range(uv))
+  {
+    *ma = uv_to_ma(uv);
+    return true;
+  }
+#endif
+  *ma = 0;
+  return false;
+}
+
 void bms_current_service(uint32_t now_ms)
 {
 #if CFG_CURRENT_ENABLE
@@ -131,8 +157,7 @@ void bms_current_service(uint32_t now_ms)
   const int32_t mv = (uv >= 0) ? (uv / 1000) : 0;
 
   bms.cur.sensor_mv = (uint16_t)((mv > 0xFFFF) ? 0xFFFF : mv);
-  bms.cur.valid     = ((uv >= 0) && (mv >= (int32_t)CFG_CURRENT_VALID_MIN_MV) &&
-                       (mv <= (int32_t)CFG_CURRENT_VALID_MAX_MV)) ? 1u : 0u;
+  bms.cur.valid     = in_range(uv) ? 1u : 0u;
 
   if (bms.cur.valid == 0u)
   {

@@ -53,6 +53,7 @@
   X(CELL_OT,            1u,    0u,    0u,  1u, FA_TRIP,    "Sobretemperatura de celula")           \
   X(TEMP_HW_OT,         1u,    0u,    0u,  1u, FA_TRIP,    "Sobretemperatura detectada pelo CI")   \
   X(OPEN_WIRE,          1u,  200u,    0u,  1u, FA_TRIP,    "Fio de celula aberto (fusivel)")       \
+  X(FUSIBLE_LINK,       1u,    0u,    0u,  1u, FA_TRIP,    "Fusible link aberto (resistencia do grupo alta)") \
   X(TEMP_SENSOR,        CFG_FAULT_TEMP_SENSOR_EN, 1000u,    0u,  1u, FA_TRIP,    "NTC de celula aberto, em curto ou sem leitura") \
   X(CELL_UT,            1u,    0u,    0u,  1u, FA_TRIP,    "Subtemperatura de celula")             \
   X(IC_INT_OT,          1u,    0u,    0u,  1u, FA_TRIP,    "Sobretemperatura interna do TLE9012")  \

@@ -10,6 +10,7 @@
  *   bms.meas    tensoes por no/celula, minima, maxima, validade e idade
  *   bms.temp    temperaturas por no/canal, brutos e validade
  *   bms.cur     corrente do pack (sensor LEM), zero, carga acumulada
+ *   bms.soc     SOC (medio, menor, maior) e resistencia interna por celula
  *   bms.fault   cada falha: condicao, ativa, travada, contexto, contagem
  *   bms.bal     balanceamento: mascara e PWM por no, motivo de bloqueio
  *   bms.out     saida de falha, trava, LED
@@ -84,6 +85,7 @@ typedef struct
   int16_t  cell_ut_dc;
   int16_t  cell_ut_clear_dc;
   int16_t  hw_ot_dc;           /**< limiar do CI, em graus do sensor de referencia */
+  uint16_t link_pct;           /**< fusible link: relacao grupo / media, em %    */
   uint16_t hw_ot_result;       /**< o mesmo, em codigo RESULT (EXT_OT_THR)     */
 } bms_thresholds_t;
 
@@ -117,6 +119,8 @@ typedef struct
   uint32_t pack_mv;
   uint32_t count;
   uint32_t fail_count;
+  int32_t  sync_ma;            /**< corrente lida junto com a conversao das tensoes */
+  uint8_t  sync_valid;
 } bms_meas_state_t;
 
 typedef struct
@@ -186,6 +190,28 @@ typedef struct
   volatile uint8_t zero_request; /**< CMD: mede o zero agora (so com corrente zero!) */
 } bms_current_state_t;
 
+/** SOC em decimos de % (0 a 1000); resistencia em micro-ohm, do grupo em paralelo. */
+typedef struct
+{
+  uint8_t  valid;
+  uint16_t min_pm;             /**< SOC da menor celula: o que vale para o carro */
+  uint16_t mean_pm;
+  uint16_t max_pm;
+  uint16_t sigma_pm;           /**< duvida do SOC medio (1 desvio padrao)        */
+  uint16_t min_idx;            /**< indice global da celula                      */
+  uint16_t max_idx;
+  int16_t  innov_mv;           /**< tensao medida - prevista: longe de 0 = modelo ruim */
+  uint16_t cell_pm[CFG_CHAIN_NODES][CFG_CELLS_PER_NODE_MAX];
+  uint16_t r_uohm[CFG_CHAIN_NODES][CFG_CELLS_PER_NODE_MAX];  /**< inclui solda e barramento */
+  uint16_t r_mean_uohm;
+  uint16_t r_max_uohm;
+  uint16_t r_max_idx;
+  uint32_t r_steps;            /**< degraus usados; 0 = ainda e o valor de partida */
+  uint16_t link_max_pct;       /**< maior relacao grupo / media, ja confirmada (%) */
+  uint16_t link_idx;           /**< indice global desse grupo                   */
+  volatile uint8_t restart;    /**< CMD: 1 = recomeca pela tensao (pack em repouso!) */
+} bms_soc_state_t;
+
 typedef struct
 {
   volatile uint8_t enable;     /**< CMD: liga/desliga em tempo de execucao       */
@@ -244,6 +270,7 @@ typedef struct
   bms_meas_state_t  meas;
   bms_temp_state_t  temp;
   bms_current_state_t cur;
+  bms_soc_state_t   soc;
   bms_fault_state_t fault;
   bms_bal_state_t   bal;
   bms_out_state_t   out;

@@ -6,12 +6,20 @@
 #include "app/bms_meas.h"
 #include "app/bms_state.h"
 #include "app/bms_chain.h"
+#include "app/bms_current.h"
 
 static tle9012_status_t read_node(uint8_t i, uint16_t raw[TLE9012_CHANNELS])
 {
   const uint8_t id = bms_node_id(i);
 
   tle9012_status_t st = tle9012_wait_measurement(id, CFG_CONV_MAX_POLLS);
+
+  /* Fim da conversao (a mesma para todos os CIs): a corrente de agora e a que
+   * corresponde a estas tensoes. O SOC e a resistencia precisam do par. */
+  if (i == 0u)
+  {
+    bms.meas.sync_valid = bms_current_read_now(&bms.meas.sync_ma) ? 1u : 0u;
+  }
 
   if (st == TLE9012_OK)
   {
