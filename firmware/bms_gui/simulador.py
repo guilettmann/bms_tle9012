@@ -34,7 +34,7 @@ class SimuladorBMS(threading.Thread):
                     'board_derate_start_dc': 750, 'board_derate_stop_dc': 900, 'board_cut_dc': 950,
                     'board_resume_dc': 850, 'bal_enable': 1, 'bal_start_mv': 10, 'bal_stop_mv': 5,
                     'bal_min_cell_mv': 3500, 'bal_budget_mw': 3400, 'bal_max_groups': 7,
-                    'cur_dis_max_a': 105, 'cur_chg_max_a': 25}
+                    'cur_dis_max_a': 105, 'cur_chg_max_a': 25, 'soc_cap_mah': 8100, 'soc_r0_uohm': 5770, 'link_pct': 125}
         for p in P.PARAMS:
             self.params[p[0]] = defaults.get(p[1], 0)
 
@@ -83,14 +83,15 @@ class SimuladorBMS(threading.Thread):
             temps[7] = None                                               # um NTC sem leitura
             tc = [v for g, v in enumerate(temps) if v is not None and g % self.tpn != 0]
             tp = [v for g, v in enumerate(temps) if v is not None and g % self.tpn == 0]
-            ativas = 1 << 20 if max(cel) - vmin > 0.1 else 0                 # CELL_DELTA (aviso)
+            delta = [f[0] for f in P.FALHAS].index('CELL_DELTA')
+            ativas = 1 << delta if max(cel) - vmin > 0.1 else 0              # CELL_DELTA (aviso)
             agora = time.time()
             # quadros, nos mesmos periodos do firmware
             if agora >= prox['status']:
                 prox['status'] = agora + 0.1
                 f = 0x08 | 0x10 | (0x04 if gbal else 0) | (0x40 if self.bal_hab else 0) | 0x80 | (0x02 if self.travada else 0)
                 self.vida = (self.vida + 1) & 0xFF
-                top = 20 if ativas else 0xFF
+                top = delta if ativas else 0xFF
                 self.envia(P.ID_STATUS, struct.pack('<BBBBBBH', f, top, 0, 0, 2, self.vida, bin(ativas).count('1')))
             if agora >= prox['pack']:
                 prox['pack'] = agora + 0.1
@@ -112,11 +113,16 @@ class SimuladorBMS(threading.Thread):
                 prox['cur'] = agora + 0.1
                 self.envia(P.ID_CURRENT, struct.pack('<hhHBB', int(i_a * 10), int((i_a + random.gauss(0, 2)) * 10),
                                                      int(2500 + i_a * 6.67), 3, 0))
+                soc = max(0.0, 80 - t / 30)
+                self.envia(P.ID_SOC, struct.pack('<HHHBB', int(soc * 10) - 22, int(soc * 10), int(soc * 10) + 8, 3, 3))
+                self.envia(P.ID_RINT, struct.pack('<HHBHB', 6050, 7020, 17, 306, 37))
+                self.envia(P.ID_LINK, struct.pack('<HBBBBBB', 116, 17, 125, 0, 0, 0, 0))
             if agora >= prox['ver']:
                 prox['ver'] = agora + 1.0
                 self.envia(P.ID_VERSION, bytes([2, 1, 0, 2, self.nos, self.cpn, self.tpn, 0]))
             if agora >= prox['mux']:
                 prox['mux'] = agora + 0.02
+                self.envia(P.ID_CELLR, [fc] + [x for j in range(3) for x in struct.pack('<H', 7020 if 3 * fc + j == 17 else 6050 + 90 * ((7 * (3 * fc + j)) % 9 - 4))])
                 for k in range(4):
                     if k % 2 == 0:
                         d = [fc]

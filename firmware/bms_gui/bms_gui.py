@@ -8,6 +8,7 @@ Sem eles, usa Segoe UI.
 import csv
 import glob
 import os
+import queue
 import sys
 import threading
 import time
@@ -17,6 +18,7 @@ import can
 import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtWidgets
 
+import gravador as G
 import protocolo as P
 
 # No executavel (PyInstaller) os arquivos embutidos ficam em sys._MEIPASS; a pasta fontes/
@@ -75,16 +77,48 @@ class Leitor(threading.Thread):
         super().__init__(daemon=True)
         self.bus, self.estado = bus, estado
         self.parar = threading.Event()
-        self.erro = None
+        self.erro = None          # fatal: a leitura parou
+        self.linha = (0.0, '')    # ultimo erro de barramento (instante, texto): a leitura continua
+        self._t_rearme = 0.0
+        self.uds = queue.Queue()  # respostas do bootloader (gravacao)
+
+    # Textos do python-can para erro de LINHA (fio solto, sem terminacao, baud rate errado).
+    # O driver da Ixxat levanta excecao neles, mas o adaptador continua funcionando.
+    LINHA = ('Error warning limit', 'Bus off', 'Bus coupling', 'Data overrun')
+
+    def _rearma(self):
+        """Bus-off: o controlador do Ixxat fica parado ate ser reiniciado. No maximo 1 vez por segundo."""
+        if time.time() - self._t_rearme < 1.0 or self.bus.state != can.BusState.ERROR:
+            return
+        self._t_rearme = time.time()
+        interno = getattr(self.bus, 'bus', self.bus)
+        h = getattr(interno, '_control_handle', None)
+        if h is not None:
+            lib = sys.modules[type(interno).__module__]._canlib
+            lib.canControlStart(h, 0)
+            lib.canControlStart(h, 1)
 
     def run(self):
         while not self.parar.is_set():
             try:
                 m = self.bus.recv(timeout=0.05)
-            except Exception as e:          # adaptador arrancado, driver caiu...
-                self.erro = str(e)
+            except Exception as e:
+                if str(e).startswith(self.LINHA):
+                    self.linha = (time.time(), str(e))
+                    try:
+                        self._rearma()
+                    except Exception as e2:
+                        self.erro = str(e2)
+                        return
+                    continue
+                self.erro = str(e)          # adaptador arrancado, driver caiu...
                 return
-            if m is not None and not m.is_error_frame and not m.is_extended_id:
+            if m is None or m.is_error_frame or m.is_extended_id:
+                continue
+            if m.arbitration_id == G.ID_RESP:
+                if len(m.data) == 8:
+                    self.uds.put(bytes(m.data))
+            else:
                 self.estado.processa(m.arbitration_id, m.data, time.time())
 
 
@@ -205,7 +239,7 @@ class GraficoBarras(pg.PlotWidget):
         i = int(round(p.x()))
         if 0 <= i < len(self.valores):
             v = self.valores[i]
-            val = 'sem leitura' if np.isnan(v) else ('%.3f V' % v if self.unidade == 'V' else '%.1f %s' % (v, self.unidade))
+            val = 'sem leitura' if np.isnan(v) else ('%.3f V' % v if self.unidade == 'V' else '%.2f mΩ' % v if self.unidade == 'mΩ' else '%.1f %s' % (v, self.unidade))
             self.dica.setText('%s\n%s' % (self.rotulos[i] if i < len(self.rotulos) else '#%d' % i, val))
             self.dica.setPos(p.x(), p.y())
             self.dica.show()
@@ -244,6 +278,10 @@ def tabela(colunas, estica=None):
 # Janela principal
 # =====================================================================================================
 class Janela(QtWidgets.QMainWindow):
+    grav_texto = QtCore.Signal(str)           # da thread de gravacao para a tela
+    grav_progresso = QtCore.Signal(float)
+    grav_fim = QtCore.Signal(str)             # '' = gravou; senao, o erro
+
     def __init__(self, fonte_ok=True):
         super().__init__()
         self.setWindowTitle('AMPERA — BMS AMP 227   (interface %s)' % P.__version__)
@@ -252,6 +290,7 @@ class Janela(QtWidgets.QMainWindow):
         self.estado = P.EstadoBMS()
         self.bus = self.leitor = self.sim = self.csv = None
         self.params_val = {}
+        self.gravando, self.fw, self._t_gravado = False, None, 0.0
         self.limites = dict(ov=4.19, uv=2.55, ot=55.0, ut=-20.0, placa_corte=90.0, placa_derate=75.0)
         self._quadros_ant, self._t_ant = 0, time.time()
 
@@ -267,7 +306,7 @@ class Janela(QtWidgets.QMainWindow):
         self.abas = QtWidgets.QTabWidget()
         vc.addWidget(self.abas)
         v.addWidget(corpo)
-        for nome, fn in (('Visão geral', self._aba_geral), ('Células', self._aba_celulas), ('Temperaturas', self._aba_temps),
+        for nome, fn in (('Visão geral', self._aba_geral), ('Células', self._aba_celulas), ('SOC e resistência', self._aba_soc), ('Temperaturas', self._aba_temps),
                          ('Balanceamento', self._aba_bal), ('Falhas', self._aba_falhas), ('Histórico', self._aba_hist),
                          ('Parâmetros', self._aba_param), ('Comandos', self._aba_cmd), ('Gravar firmware', self._aba_gravar)):
             self.abas.addTab(fn(), nome)
@@ -389,6 +428,9 @@ class Janela(QtWidgets.QMainWindow):
         if self.bus is None:
             self.status.showMessage('Desconectado', 3000)
             return False
+        if self.gravando:
+            self.status.showMessage('Gravando o firmware: aguarde', 3000)
+            return False
         try:
             self.bus.send(can.Message(arbitration_id=P.ID_CMD, data=d, is_extended_id=False))
             return True
@@ -406,7 +448,8 @@ class Janela(QtWidgets.QMainWindow):
             f = open(nome, 'w', newline='', encoding='utf-8')
             w = csv.writer(f, delimiter=';')
             e = self.estado
-            w.writerow(['t_s', 'pack_V', 'corrente_A', 'min_V', 'max_V', 'tmax_C', 'tplaca_C', 'falhas_ativas', 'falhas_travadas'] +
+            w.writerow(['t_s', 'pack_V', 'corrente_A', 'min_V', 'max_V', 'tmax_C', 'tplaca_C', 'falhas_ativas', 'falhas_travadas',
+                        'soc_min_pct', 'soc_medio_pct', 'r_media_mohm', 'r_maior_mohm'] +
                        ['cel%d_V' % (k + 1) for k in range(e.cel.size)] + ['temp%d_C' % (k + 1) for k in range(e.temp.size)])
             self.csv = (f, w, time.time(), e.cel.size, e.temp.size)
             self.bt_csv.setText('Parar CSV')
@@ -427,7 +470,7 @@ class Janela(QtWidgets.QMainWindow):
         self._t_csv = time.time()
         r = [round(self._t_csv - t0, 1), e.pack.get('pack_v'), e.corrente.get('i_a'), e.pack.get('min_v'), e.pack.get('max_v'),
              e.temps_res.get('tmax'), e.temps_res.get('tplaca'), '|'.join(e.nomes_falhas(e.falhas_ativas)),
-             '|'.join(e.nomes_falhas(e.falhas_travadas))]
+             '|'.join(e.nomes_falhas(e.falhas_travadas)), e.soc.get('min'), e.soc.get('medio'), e.rint.get('media'), e.rint.get('maior')]
         r += ['' if np.isnan(x) else '%.3f' % x for x in e.cel] + ['' if np.isnan(x) else '%.1f' % x for x in e.temp]
         w.writerow(r)
         f.flush()
@@ -445,18 +488,23 @@ class Janela(QtWidgets.QMainWindow):
         self.c_tmax = Cartao('Maior temperatura de célula', '°C')
         self.c_tplaca = Cartao('Maior temperatura de placa', '°C')
         self.c_bal = Cartao('Balanceamento', 'W')
-        for k, c in enumerate((self.c_pack, self.c_cor, self.c_min, self.c_max, self.c_delta, self.c_tmax, self.c_tplaca, self.c_bal)):
+        self.c_soc = Cartao('SOC (menor célula)', '%')
+        self.c_socm = Cartao('SOC médio', '%')
+        self.c_r = Cartao('Resistência média do grupo', 'mΩ')
+        self.c_rmax = Cartao('Maior resistência', 'mΩ')
+        for k, c in enumerate((self.c_pack, self.c_cor, self.c_min, self.c_max, self.c_delta, self.c_tmax, self.c_tplaca, self.c_bal,
+                               self.c_soc, self.c_socm, self.c_r, self.c_rmax)):
             g.addWidget(c, k // 4, k % 4)
         h = QtWidgets.QHBoxLayout()
         self.l_ok, self.l_sdc, self.l_cad, self.l_dados = Lampada('BMS_OK'), Lampada('SDC'), Lampada('CADEIA'), Lampada('DADOS')
         self.l_bal, self.l_trav, self.l_teste = Lampada('BALANCEAMENTO'), Lampada('TRAVA'), Lampada('TESTE')
         for l in (self.l_ok, self.l_sdc, self.l_cad, self.l_dados, self.l_bal, self.l_trav, self.l_teste):
             h.addWidget(l)
-        g.addLayout(h, 2, 0, 1, 4)
-        g.addWidget(secao('Falhas presentes (lista completa na aba Falhas)'), 3, 0, 1, 4)
+        g.addLayout(h, 3, 0, 1, 4)
+        g.addWidget(secao('Falhas presentes (lista completa na aba Falhas)'), 4, 0, 1, 4)
         self.tab_falhas_g = tabela(['Falha', 'Estado', 'Ação', 'Descrição'], 3)
-        g.addWidget(self.tab_falhas_g, 4, 0, 1, 4)
-        g.setRowStretch(4, 1)
+        g.addWidget(self.tab_falhas_g, 5, 0, 1, 4)
+        g.setRowStretch(5, 1)
         return w
 
     def _aba_celulas(self):
@@ -466,6 +514,32 @@ class Janela(QtWidgets.QMainWindow):
         self.g_cel = GraficoBarras('V')
         self.g_cel.setLabel('left', 'Tensão', 'V')
         v.addWidget(self.g_cel)
+        return w
+
+    def _aba_soc(self):
+        w = QtWidgets.QWidget()
+        g = QtWidgets.QGridLayout(w)
+        g.setSpacing(10)
+        self.s_min = Cartao('SOC (menor célula)', '%')
+        self.s_med = Cartao('SOC médio', '%')
+        self.s_max = Cartao('SOC (maior célula)', '%')
+        self.s_link = Cartao('Fusible link: maior grupo ÷ média', '%')
+        for k, c in enumerate((self.s_min, self.s_med, self.s_max, self.s_link)):
+            g.addWidget(c, 0, k)
+        g.addWidget(secao('Resistência interna por grupo em paralelo (inclui solda e barramento)'), 1, 0, 1, 4)
+        self.g_r = GraficoBarras('mΩ')
+        self.g_r.setLabel('left', 'Resistência (mΩ)')
+        g.addWidget(self.g_r, 2, 0, 1, 4)
+        self.p_soc = pg.PlotWidget(title='SOC')
+        self.p_soc.setLabel('left', 'SOC (%)')
+        self.p_soc.setLabel('bottom', 'Tempo', 's')
+        self.p_soc.showGrid(x=True, y=True, alpha=0.2)
+        self.p_soc.addLegend(offset=(10, 10))
+        self.cv_smin = self.p_soc.plot(pen=pg.mkPen(RISCO, width=2), name='Menor célula')
+        self.cv_smed = self.p_soc.plot(pen=pg.mkPen(AZUL, width=2), name='Médio')
+        g.addWidget(self.p_soc, 3, 0, 1, 4)
+        g.setRowStretch(2, 3)
+        g.setRowStretch(3, 2)
         return w
 
     def _aba_temps(self):
@@ -630,11 +704,102 @@ class Janela(QtWidgets.QMainWindow):
     def _aba_gravar(self):
         w = QtWidgets.QWidget()
         v = QtWidgets.QVBoxLayout(w)
-        lb = QtWidgets.QLabel('A gravação pela CAN2 (UDS) entra junto com o bootloader, na próxima etapa.')
-        lb.setStyleSheet('color:%s;font-size:12pt' % CINZA)
-        v.addWidget(lb)
-        v.addStretch()
+        v.addWidget(secao('Gravar firmware pela CAN'))
+        v.addWidget(QtWidgets.QLabel('Escolha o .elf que o CubeIDE gera na pasta Debug e clique em Gravar. Durante a gravação o BMS fica em '
+                                     'falha (SDC aberto). Se cair no meio, é só gravar de novo.'))
+        hb = QtWidgets.QHBoxLayout()
+        self.bt_fw = QtWidgets.QPushButton('Escolher arquivo...')
+        self.bt_fw.clicked.connect(self.escolher_fw)
+        self.bt_gravar = QtWidgets.QPushButton('Gravar')
+        self.bt_gravar.setEnabled(False)
+        self.bt_gravar.clicked.connect(self.gravar_fw)
+        self.lb_fw = QtWidgets.QLabel('Nenhum arquivo escolhido')
+        hb.addWidget(self.bt_fw)
+        hb.addWidget(self.bt_gravar)
+        hb.addSpacing(12)
+        hb.addWidget(self.lb_fw, 1)
+        v.addLayout(hb)
+        self.pb_fw = QtWidgets.QProgressBar()
+        self.pb_fw.setRange(0, 1000)
+        self.pb_fw.setFormat('%p %')
+        self.pb_fw.setStyleSheet('QProgressBar{border:1px solid %s;border-radius:4px;text-align:center;height:24px;background:%s}'
+                                 'QProgressBar::chunk{background:%s}' % (LINHA, FUNDO, CIANO))
+        v.addWidget(self.pb_fw)
+        self.log_fw = QtWidgets.QPlainTextEdit()
+        self.log_fw.setReadOnly(True)
+        v.addWidget(self.log_fw, 1)
+        self.grav_texto.connect(self._diz_fw)
+        self.grav_progresso.connect(lambda f: self.pb_fw.setValue(int(f * 1000)))
+        self.grav_fim.connect(self._fim_gravacao)
         return w
+
+    def _diz_fw(self, txt):
+        self.log_fw.appendPlainText('%s  %s' % (time.strftime('%H:%M:%S'), txt))
+
+    def escolher_fw(self):
+        nome, _ = QtWidgets.QFileDialog.getOpenFileName(self, 'Firmware do BMS', '', 'Firmware (*.elf *.bin)')
+        if nome:
+            self.carregar_fw(nome)
+
+    def carregar_fw(self, nome):
+        self.fw_nome, self.fw = nome, None
+        try:
+            self.fw = G.Firmware(nome)
+            self.lb_fw.setText('<b>%s</b> &nbsp; versão %s, modo %s, placa %s, %.1f KB' % (
+                os.path.basename(nome), self.fw.versao, self.fw.modo, self.fw.placa, len(self.fw.dados) / 1024))
+        except (OSError, G.Erro) as e:
+            self.lb_fw.setText('Nenhum arquivo escolhido')
+            QtWidgets.QMessageBox.warning(self, 'Arquivo não serve', str(e))
+        self.bt_gravar.setEnabled(self.fw is not None)
+
+    def gravar_fw(self):
+        if self.bus is None or self.sim:
+            QtWidgets.QMessageBox.information(self, 'Gravar', 'Conecte na placa primeiro (o simulador não grava).')
+            return
+        self.carregar_fw(self.fw_nome)           # o CubeIDE pode ter compilado de novo
+        if self.fw is None:
+            return
+        if QtWidgets.QMessageBox.question(self, 'Gravar firmware', 'Gravar a versão %s (%s) na placa?\n\nO BMS para e o SDC abre até terminar.' % (
+                self.fw.versao, self.fw.placa)) != QtWidgets.QMessageBox.Yes:
+            return
+        self._trava_gravacao(True)
+        self.pb_fw.setValue(0)
+        bus, fw = self.bus, self.fw
+        u = G.Uds(lambda d: bus.send(can.Message(arbitration_id=G.ID_REQ, data=d, is_extended_id=False), timeout=1.0), self.leitor.uds)
+
+        def roda():
+            try:
+                G.grava(u, fw, self.grav_texto.emit, self.grav_progresso.emit)
+                self.grav_fim.emit('')
+            except Exception as e:
+                self.grav_fim.emit(str(e) or repr(e))
+        threading.Thread(target=roda, daemon=True).start()
+
+    def _trava_gravacao(self, on):
+        self.gravando = on
+        for b in (self.bt_fw, self.bt_gravar, self.bt_con):
+            b.setEnabled(not on)
+
+    def _fim_gravacao(self, erro):
+        self._trava_gravacao(False)
+        if erro:
+            self._diz_fw('ERRO: ' + erro)
+            QtWidgets.QMessageBox.critical(self, 'Não gravou', erro)
+            return
+        self.estado.versao = ''
+        self._t_gravado = time.time()
+
+    def _confere_gravado(self):
+        """Depois de gravar: so vale quando o firmware novo volta a falar."""
+        if not self._t_gravado:
+            return
+        if self.estado.versao:
+            self._diz_fw('BMS no ar com a versão %s' % self.estado.versao)
+            self._t_gravado = 0.0
+            self.ler_parametros()
+        elif time.time() - self._t_gravado > 5:
+            self._diz_fw('ERRO: gravou, mas o firmware não voltou a falar. Grave outra versão.')
+            self._t_gravado = 0.0
 
     # ------------------------------------------------------------------ comandos e parametros
     def zerar_corrente(self):
@@ -743,6 +908,7 @@ class Janela(QtWidgets.QMainWindow):
     def atualiza(self):
         e = self.estado
         self._acks()
+        self._confere_gravado()
         if self.leitor and self.leitor.erro:
             err = self.leitor.erro
             self.desconectar()
@@ -752,8 +918,12 @@ class Janela(QtWidgets.QMainWindow):
         self._quadros_ant, self._t_ant = e.quadros, agora
         if self.bus is None:
             self.lb_on.set(None, 'DESCONECTADO')
+        elif self.gravando:
+            self.lb_on.set(True, 'GRAVANDO FIRMWARE')
         elif e.online():
             self.lb_on.set(True, 'BMS ONLINE')
+        elif self.leitor and agora - self.leitor.linha[0] < 1.5:
+            self.lb_on.set(False, 'ERRO NA LINHA CAN')
         else:
             self.lb_on.set(False, 'SEM RESPOSTA')
         self.lb_info.setText('firmware %s   |   modo %s   |   %d CSCs × %d células   |   %.0f quadros/s   |   perdidos %d' % (
@@ -762,6 +932,7 @@ class Janela(QtWidgets.QMainWindow):
             return
         self._geral()
         self._celulas()
+        self._soc()
         self._temps()
         self._balanceamento()
         self._falhas()
@@ -784,6 +955,15 @@ class Janela(QtWidgets.QMainWindow):
         self.c_tplaca.set(t.get('tplaca'), '%.1f', cor=ALERTA if t.get('tplaca', 0) >= L['placa_derate'] else None)
         b = e.balanco
         self.c_bal.set(b.get('potencia_w'), '%.1f', sub='%d grupos, PWM %d/8' % (b['grupos'], b['pwm']) if b else '')
+        z, r = e.soc, e.rint
+        ok = z.get('valido', False)
+        sem = 'sem dados válidos' if z else ''
+        self.c_soc.set(z.get('min') if ok else None, '%.1f', sub='célula %d' % (r['soc_min_idx'] + 1) if ok and r else sem)
+        self.c_socm.set(z.get('medio') if ok else None, '%.1f', sub='± %.1f' % z['duvida'] if ok else sem)
+        medida = ok and z.get('r_medida')
+        self.c_r.set(r.get('media') if medida else None, '%.2f', sub='%d degraus de corrente' % r['degraus'] if medida and r else 'esperando degrau de corrente' if ok else sem)
+        self.c_rmax.set(r.get('maior') if medida else None, '%.2f', cor=ALERTA if medida and r and r['maior'] > 1.3 * r['media'] else None,
+                        sub='célula %d' % (r['maior_idx'] + 1) if medida and r else '')
         if s:
             self.l_ok.set(not s['falha'], 'BMS_OK' if not s['falha'] else 'FALHA')
             self.l_sdc.set(s['sdc'], 'SDC FECHADO' if s['sdc'] else 'SDC ABERTO')
@@ -845,6 +1025,8 @@ class Janela(QtWidgets.QMainWindow):
                 cores.append(AZUL)
         cpn = e.cel_por_no
         rot = ['Célula %d — %s, grupo %d' % (g + 1, self._rotulo_no(g // cpn), g % cpn + 1) for g in range(len(v))]
+        if e.soc.get('r_medida') and e.r_cel.size == len(v):
+            rot = [t if np.isnan(r) else '%s — %.2f mΩ' % (t, r) for t, r in zip(rot, e.r_cel)]
         ok = v[~np.isnan(v)]
         lo, hi = (ok.min(), ok.max()) if ok.size else (3.0, 4.2)
         faixa = (min(lo, L['uv']) - 0.05 if lo - L['uv'] < 0.15 else lo - 0.05, max(hi, L['ov']) + 0.03 if L['ov'] - hi < 0.1 else hi + 0.05)
@@ -852,6 +1034,41 @@ class Janela(QtWidgets.QMainWindow):
         self.g_cel.set_grupos((e.nos, cpn), len(v) // max(1, len(nomes)), len(v), nomes)
         self.g_cel.set_limites([(L['ov'], RISCO, 'OV %.2f V' % L['ov']), (L['uv'], RISCO, 'UV %.2f V' % L['uv'])])
         self.g_cel.atualiza(v, cores, rot, faixa[0] - 1.0, faixa, contorno)
+
+    def _soc(self):
+        e = self.estado
+        z, r, k = e.soc, e.rint, e.link
+        ok = z.get('valido', False)
+        medida = ok and bool(z.get('r_medida'))
+        sem = '' if ok or not z else 'sem dados válidos'
+        self.s_min.set(z.get('min') if ok else None, '%.1f', sub='célula %d' % (r['soc_min_idx'] + 1) if ok and r else sem)
+        self.s_med.set(z.get('medio') if ok else None, '%.1f', sub='± %.1f' % z['duvida'] if ok else sem)
+        self.s_max.set(z.get('max') if ok else None, '%.1f', sub=sem)
+        aberto = bool(medida and k and k['relacao'] >= k['limite'])
+        self.s_link.set(k.get('relacao') if medida else None, '%.0f', cor=RISCO if aberto else None,
+                        sub=('%sgrupo %d, abre o SDC em %d %%' % ('LINK ABERTO? ' if aberto else '', k['idx'] + 1, k['limite'])) if medida and k else
+                        'esperando degrau de corrente' if ok else sem)
+        if not self.p_soc.isVisible():
+            return
+        h = e.copia_hist()
+        if len(h['t']):
+            t = h['t'] - h['t'][-1]
+            self.cv_smin.setData(t, h['soc_min'], connect='finite')
+            self.cv_smed.setData(t, h['soc_medio'], connect='finite')
+        if not e.r_cel.size:
+            return
+        v = e.r_cel.copy() if medida else np.full(e.r_cel.size, np.nan)
+        v[v == 0] = np.nan
+        boas = v[~np.isnan(v)]
+        media = boas.mean() if boas.size else 6.0
+        lim = media * k.get('limite', 125) / 100.0
+        cores = [CINZA if np.isnan(x) else RISCO if x >= lim else ALERTA if x >= media * 1.15 else AZUL for x in v]
+        cpn = e.cel_por_no
+        rot = ['Célula %d — %s, grupo %d (%.0f %% da média)' % (g + 1, self._rotulo_no(g // cpn), g % cpn + 1, 100 * x / media if x == x else 0) for g, x in enumerate(v)]
+        nomes = self._nomes_grupos()
+        self.g_r.set_grupos((e.nos, cpn), len(v) // max(1, len(nomes)), len(v), nomes)
+        self.g_r.set_limites([(round(lim, 2), RISCO, 'fusible link')] if boas.size else [])
+        self.g_r.atualiza(v, cores, rot, 0.0, (0.0, max(lim, boas.max() if boas.size else 0) * 1.15))
 
     def _barras_temp(self, graf, idx, lim, nm):
         e = self.estado
@@ -943,6 +1160,10 @@ class Janela(QtWidgets.QMainWindow):
         self.cv_tpl.setData(t, h['tplaca'])
 
     def closeEvent(self, ev):
+        if self.gravando and QtWidgets.QMessageBox.question(
+                self, 'Gravando', 'A gravação está no meio. Fechar mesmo assim? A placa fica esperando outra gravação.') != QtWidgets.QMessageBox.Yes:
+            ev.ignore()
+            return
         if self.csv:
             self.csv[0].close()
         self.desconectar()

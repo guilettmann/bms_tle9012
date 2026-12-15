@@ -15,7 +15,8 @@ import numpy as np
 
 # --- IDs (cfg_can.h) ---
 ID_STATUS, ID_PACK, ID_TEMP, ID_FAULTS, ID_BALANCE, ID_CURRENT = 0x600, 0x601, 0x602, 0x603, 0x604, 0x605
-ID_CELLS, ID_TEMPS, ID_BALMASK, ID_VERSION = 0x610, 0x611, 0x612, 0x6FE
+ID_SOC, ID_RINT, ID_LINK = 0x606, 0x607, 0x608
+ID_CELLS, ID_TEMPS, ID_BALMASK, ID_CELLR, ID_VERSION = 0x610, 0x611, 0x612, 0x613, 0x6FE
 ID_CMD, ID_ACK = 0x6F0, 0x6F1
 
 CMD_FAULT_RESET, CMD_INJECT, CMD_BAL_ENABLE, CMD_PARAM_SET, CMD_PARAM_SAVE = 0x01, 0x02, 0x03, 0x04, 0x05
@@ -72,6 +73,12 @@ def unidade_parametro(nome):
         return 'mW', 1
     if nome.endswith('_a'):
         return 'A', 1
+    if nome.endswith('_pct'):
+        return '%', 1
+    if nome.endswith('_mah'):
+        return 'mAh', 1
+    if nome.endswith('_uohm'):
+        return 'mΩ', 1000
     return '', 1
 
 
@@ -105,13 +112,17 @@ class EstadoBMS:
         self.falhas_travadas = 0
         self.balanco = {}
         self.corrente = {}
+        self.soc = {}
+        self.rint = {}
+        self.link = {}
+        self.r_cel = np.full(0, np.nan)     # mohm, por grupo
         self.ultimo = {}              # id -> instante do ultimo quadro
         self.quadros = 0
         self.vida_anterior = None
         self.vida_perdidos = 0
         self.ack = deque(maxlen=50)
         self.hist = {k: deque(maxlen=self.HIST_S * 10) for k in
-                     ('t', 'pack_v', 'corrente_a', 'min_v', 'max_v', 'tmax', 'tmin', 'tplaca')}
+                     ('t', 'pack_v', 'corrente_a', 'min_v', 'max_v', 'tmax', 'tmin', 'tplaca', 'soc_min', 'soc_medio')}
         self._t_hist = 0.0
 
     # --- geometria do pack ---
@@ -121,6 +132,7 @@ class EstadoBMS:
         self.nos, self.cel_por_no, self.temp_por_no, self.canal_placa = nos, cpn, tpn, placa
         self.cel = np.full(nos * cpn, np.nan)
         self.temp = np.full(nos * tpn, np.nan)
+        self.r_cel = np.full(nos * cpn, np.nan)
         self.bal_mask = {}
 
     def eh_placa(self, g):
@@ -161,6 +173,19 @@ class EstadoBMS:
         elif can_id == ID_CURRENT:
             i, ii, mv = struct.unpack_from('<hhH', d, 0)
             self.corrente = dict(i_a=i / 10.0, i_inst_a=ii / 10.0, sensor_mv=mv, valida=bool(d[6] & 1), zerada=bool(d[6] & 2))
+        elif can_id == ID_SOC:
+            mn, med, mx = struct.unpack_from('<HHH', d, 0)
+            self.soc = dict(min=mn / 10.0, medio=med / 10.0, max=mx / 10.0, duvida=d[6] / 2.0, valido=bool(d[7] & 1), r_medida=bool(d[7] & 2))
+        elif can_id == ID_RINT:
+            med, mx = struct.unpack_from('<HH', d, 0)
+            self.rint = dict(media=med / 1000.0, maior=mx / 1000.0, maior_idx=d[4], degraus=struct.unpack_from('<H', d, 5)[0], soc_min_idx=d[7])
+        elif can_id == ID_LINK:
+            self.link = dict(relacao=struct.unpack_from('<H', d, 0)[0], idx=d[2], limite=d[3])
+        elif can_id == ID_CELLR and self.r_cel.size:
+            for j in range(3):
+                g = 3 * d[0] + j
+                if g < self.r_cel.size:
+                    self.r_cel[g] = struct.unpack_from('<H', d, 1 + 2 * j)[0] / 1000.0
         elif can_id == ID_VERSION:
             self.versao = '%d.%d.%d' % (d[0], d[1], d[2])
             self.modo = d[3]
@@ -202,6 +227,9 @@ class EstadoBMS:
         h['tmax'].append(self.temps_res.get('tmax', np.nan))
         h['tmin'].append(self.temps_res.get('tmin', np.nan))
         h['tplaca'].append(self.temps_res.get('tplaca', np.nan))
+        ok = self.soc.get('valido', False)
+        h['soc_min'].append(self.soc['min'] if ok else np.nan)
+        h['soc_medio'].append(self.soc['medio'] if ok else np.nan)
 
     def copia_hist(self):
         with self.lock:
@@ -256,5 +284,8 @@ DESC_PARAM = {
     'bal_max_groups': ('Balanceamento', 'Máximo de grupos balanceando ao mesmo tempo por CSC'),
     'cur_dis_max_a': ('Corrente', 'Corrente máxima de descarga'),
     'cur_chg_max_a': ('Corrente', 'Corrente máxima de carga'),
+    'soc_cap_mah': ('SOC', 'Capacidade do grupo em paralelo (medida no ensaio)'),
+    'soc_r0_uohm': ('SOC', 'Resistência de partida do grupo, a 25 °C'),
+    'link_pct': ('Células', 'Fusible link aberto: resistência do grupo ÷ média que abre o SDC'),
 }
 
