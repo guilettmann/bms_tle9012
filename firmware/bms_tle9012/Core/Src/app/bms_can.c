@@ -144,7 +144,31 @@ static void send_version(void)
   d[3] = (uint8_t)BMS_MODE;
   d[4] = (uint8_t)CFG_CHAIN_NODES;
   d[5] = (uint8_t)CFG_CELLS_PER_NODE;
+  d[6] = (uint8_t)CFG_TEMP_CHANNELS;
+  d[7] = (uint8_t)CFG_TEMP_BOARD_CH;
   tx(CFG_CAN_ID_VERSION, d, 8u);
+}
+
+/** Celulas balanceando, um quadro por no. bms.bal.mask e por canal do TLE9012;
+ *  aqui vira bit k = celula k do no (mesma numeracao do quadro CELLS). */
+static void send_balmask(void)
+{
+  for (uint8_t i = 0u; i < CFG_CHAIN_NODES; i++)
+  {
+    uint8_t  d[8] = {0};
+    uint16_t m    = 0u;
+
+    for (uint8_t c = 0u; c < CFG_CELLS_PER_NODE; c++)
+    {
+      if ((bms.bal.mask[i] & (1u << bms_cell_channel(c))) != 0u)
+      {
+        m |= (uint16_t)(1u << c);
+      }
+    }
+    d[0] = i;
+    put16(&d[1], m);
+    tx(CFG_CAN_ID_BALMASK, d, 3u);
+  }
 }
 
 /** Celula de indice global g, ou 0 se nao existe. */
@@ -279,6 +303,8 @@ void bms_can_service(uint32_t now_ms)
   uint8_t  d[8];
   uint8_t  len;
 
+  port_can_poll();
+
   while (port_can_receive(&id, d, &len))
   {
     if (id != CFG_CAN_ID_CMD)
@@ -301,7 +327,7 @@ void bms_can_service(uint32_t now_ms)
   if (port_time_elapsed(&s_t_pack,   now_ms, CFG_CAN_PERIOD_PACK_MS))    { send_pack();    }
   if (port_time_elapsed(&s_t_temp,   now_ms, CFG_CAN_PERIOD_TEMP_MS))    { send_temp();    }
   if (port_time_elapsed(&s_t_faults, now_ms, CFG_CAN_PERIOD_FAULTS_MS))  { send_faults();  }
-  if (port_time_elapsed(&s_t_bal,    now_ms, CFG_CAN_PERIOD_BALANCE_MS)) { send_balance(); }
+  if (port_time_elapsed(&s_t_bal,    now_ms, CFG_CAN_PERIOD_BALANCE_MS)) { send_balance(); send_balmask(); }
   if (port_time_elapsed(&s_t_ver,    now_ms, CFG_CAN_PERIOD_VERSION_MS)) { send_version(); }
 #if CFG_CURRENT_ENABLE
   if (port_time_elapsed(&s_t_cur,    now_ms, CFG_CAN_PERIOD_CURRENT_MS)) { send_current(); }

@@ -3,6 +3,9 @@
  * @brief   Mapa de mensagens CAN do BMS. PROPOSTA inicial: trocar aqui quando a
  *          VCU / datalogger definirem o deles.
  *
+ * Os mesmos quadros saem na CAN1 (FDCAN1, carro) e na CAN2 (FDCAN2, diagnostico:
+ * interface do PC e bootloader), e os comandos sao aceitos das duas.
+ *
  * CAN classica, 500 kbit/s, IDs de 11 bits, little-endian (byte menos
  * significativo primeiro). Escalas:
  *   tensao de celula   1 mV/bit, uint16
@@ -33,7 +36,10 @@
  *   b7 reservado
  * CELLS    0x610  multiplexada: b0 indice do quadro k, b1..6 celulas 3k, 3k+1, 3k+2
  * TEMPS    0x611  multiplexada: b0 indice do quadro k, b1..6 sensores 3k, 3k+1, 3k+2
- * VERSION  0x6FE  1000 ms: b0..2 versao, b3 modo, b4 nos, b5 celulas por no
+ * BALMASK  0x612  500 ms, um quadro por no: b0 no, b1..2 celulas balanceando
+ *                 (bit k = celula k do no, na mesma ordem do CELLS)
+ * VERSION  0x6FE  1000 ms: b0..2 versao, b3 modo, b4 nos, b5 celulas por no,
+ *                 b6 canais de temperatura por no, b7 canal do NTC de placa (0xFF = nenhum)
  *
  * --- RX (carro / ferramenta -> BMS) -----------------------------------------
  * CMD      0x6F0  b0 comando, b1..7 argumentos (ver BMS_CAN_CMD_*)
@@ -46,6 +52,15 @@
 #include "cfg_mode.h"
 
 #define CFG_CAN_ENABLE              1u
+
+/** 1 = usa tambem o FDCAN2 (CAN2, PB5 RX / PB6 TX). So ligar depois de ativar o
+ *  FDCAN2 no .ioc (mesmo bit timing do FDCAN1, Std Filters Nbr >= 1) e gerar o
+ *  codigo: o firmware usa o hfdcan2 do main.c. */
+#define CFG_CAN2_ENABLE             0u
+
+/** Fila de transmissao em software, por barramento (o FDCAN so tem 3 posicoes).
+ *  64 quadros = ~1,5 KB de RAM nos dois; cobre ~200 ms de telemetria parada. */
+#define CFG_CAN_TX_QUEUE            64u
 
 /** 1 = loopback interno (testa a pilha CAN sem transceiver nem barramento). */
 #if BMS_IS_SIM
@@ -67,6 +82,7 @@
 #define CFG_CAN_ID_CURRENT          0x605u
 #define CFG_CAN_ID_CELLS            0x610u
 #define CFG_CAN_ID_TEMPS            0x611u
+#define CFG_CAN_ID_BALMASK          0x612u
 #define CFG_CAN_ID_VERSION          0x6FEu
 #define CFG_CAN_ID_CMD              0x6F0u
 #define CFG_CAN_ID_ACK              0x6F1u

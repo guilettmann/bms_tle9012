@@ -13,8 +13,13 @@
 /** Inicializa o FDCAN (normal ou loopback interno) e aceita so o ID @p rx_id. */
 bool port_can_init(uint32_t rx_id, bool loopback);
 
-/** Enfileira um quadro de dados de 11 bits. false = fila cheia ou CAN parada. */
+/** Poe um quadro de dados de 11 bits na fila de software. false = fila da CAN1
+ *  cheia ou CAN parada. */
 bool port_can_send(uint32_t id, const uint8_t *data, uint8_t len);
+
+/** Passa o que estiver na fila de software para o controlador. Chamar sempre
+ *  (o bms_can_service ja chama). */
+void port_can_poll(void);
 
 /** Retira um quadro recebido. false = nada na fila. */
 bool port_can_receive(uint32_t *id, uint8_t *data, uint8_t *len);
