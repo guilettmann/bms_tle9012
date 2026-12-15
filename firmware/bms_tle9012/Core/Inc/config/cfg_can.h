@@ -53,10 +53,10 @@
 
 #define CFG_CAN_ENABLE              1u
 
-/** 1 = usa tambem o FDCAN2 (CAN2, PB5 RX / PB6 TX). So ligar depois de ativar o
- *  FDCAN2 no .ioc (mesmo bit timing do FDCAN1, Std Filters Nbr >= 1) e gerar o
- *  codigo: o firmware usa o hfdcan2 do main.c. */
-#define CFG_CAN2_ENABLE             0u
+/** 1 = usa tambem o FDCAN2 (CAN2, PB5 RX / PB6 TX). Precisa do FDCAN2 ativo no
+ *  .ioc, com o mesmo bit timing do FDCAN1 e Std Filters Nbr >= 1: o firmware usa
+ *  o hfdcan2 do main.c. */
+#define CFG_CAN2_ENABLE             1u
 
 /** Fila de transmissao em software, por barramento (o FDCAN so tem 3 posicoes).
  *  64 quadros = ~1,5 KB de RAM nos dois; cobre ~200 ms de telemetria parada. */
