@@ -1,9 +1,11 @@
 # ---------------------------------------------------------------------------
-# O repositorio tem so o firmware, o bootloader e a interface do PC. Qualquer
-# outra coisa na raiz (PCB, docs, simulacoes, scripts) fica apenas no computador.
+# O repositorio tem so o firmware (com bootloader e interface do PC) e a PCB da
+# slave. Qualquer outra coisa na raiz
+# (docs, simulacoes, KiCad antigo, scripts) fica apenas no computador local.
 # ---------------------------------------------------------------------------
 /*
 !/firmware/
+!/pcb/
 !/README.md
 !/LICENSE
 !/.gitignore
@@ -32,6 +34,16 @@ Release/
 RemoteSystemsTempFiles/
 *.launch
 *.bak
+
+# ---------------------------------------------------------------------------
+# Altium: historico, logs e arquivos gerados
+# ---------------------------------------------------------------------------
+History/
+__Previews/
+Project Logs*/
+Project Outputs*/
+*.PrjPcbStructure
+*.PcbDoc.htm
 
 # ---------------------------------------------------------------------------
 # Sistema operacional

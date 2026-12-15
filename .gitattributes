@@ -23,3 +23,8 @@
 *.hex  binary
 *.elf  binary
 *.zip  binary
+
+# Altium: formato proprio, gravar byte a byte
+*.PcbDoc  binary
+*.SchDoc  binary
+*.PrjPcb  binary
