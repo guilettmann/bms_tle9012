@@ -25,7 +25,7 @@ CMD_PARAM_DEFAULTS, CMD_FORCE_OUT, CMD_FORCE_BAL, CMD_PARAM_GET, CMD_CURRENT_ZER
 MODOS = {0: 'VEICULO', 1: 'BANCADA', 2: 'SIMULACAO'}
 INVALIDO = -32768      # INT16_MIN: sensor sem leitura valida
 
-__version__ = '1.0.0'
+__version__ = '1.1.0'
 
 CFG_DIR = os.path.normpath(os.path.join(os.path.dirname(__file__), '..', 'bms_tle9012', 'Core', 'Inc', 'config'))
 
