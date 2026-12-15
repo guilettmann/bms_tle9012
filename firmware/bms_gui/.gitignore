@@ -1,0 +1,8 @@
+fontes/*.otf
+fontes/*.ttf
+__pycache__/
+*.csv
+build/
+dist/
+*.spec
+img/icone.ico
