@@ -23,6 +23,10 @@ bool bms_params_save(void);
 /** Altera um parametro pelo ID da tabela. false = ID desconhecido ou fora da faixa. */
 bool bms_params_set(uint8_t id, int32_t value);
 
+/** Igual, mas aceita a faixa estendida de BMS_PARAM_FORCE_TABLE (teste de
+ *  protecao). Enquanto houver valor fora da faixa normal, bms_params_save recusa. */
+bool bms_params_force(uint8_t id, int32_t value);
+
 /** Le um parametro pelo ID. */
 bool bms_params_get(uint8_t id, int32_t *value);
 

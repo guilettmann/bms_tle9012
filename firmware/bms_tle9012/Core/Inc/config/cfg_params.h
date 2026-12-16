@@ -95,4 +95,24 @@
   X(0x63u, ocv_095_mv,           uint16_t, CFG_SOC_OCV_095,            2000,   4500) \
   X(0x64u, ocv_100_mv,           uint16_t, CFG_SOC_OCV_100,            2000,   4500)
 
+/**
+ * Faixa estendida, so com confirmacao (BMS_CAN_CMD_PARAM_FORCE): serve para
+ * provocar uma protecao de proposito, como na inspecao. Ela so se abre para o
+ * lado que faz desarmar ANTES (OV e OT mais baixos, UV e UT mais altos, corrente
+ * menor); o outro lado continua na faixa normal, entao nao da para usar isto
+ * para enfraquecer uma protecao. Valor fora da faixa normal nao vai para a flash:
+ * vale ate desligar.
+ *
+ *   X(ID,   campo,              min,    max)
+ */
+#define BMS_PARAM_FORCE_TABLE(X) \
+  X(0x01u, cell_ov_mv,            0,   4500) \
+  X(0x02u, cell_uv_mv,            0,   4500) \
+  X(0x10u, cell_ot_dc,         -400,    800) \
+  X(0x11u, cell_ot_clear_dc,   -450,    790) \
+  X(0x13u, cell_ut_dc,         -400,    800) \
+  X(0x14u, cell_ut_clear_dc,   -390,    850) \
+  X(0x30u, cur_dis_max_a,         0,    375) \
+  X(0x31u, cur_chg_max_a,         0,    375)
+
 #endif /* CFG_PARAMS_H */

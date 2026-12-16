@@ -45,13 +45,9 @@ void bms_params_ocv(const bms_params_t *p, uint16_t mv[BMS_OCV_POINTS])
   memcpy(mv, v, sizeof(v));
 }
 
-static bool in_range(const bms_params_t *p)
+/** Os campos combinam entre si? (nao olha a faixa de cada um) */
+static bool coherent(const bms_params_t *p)
 {
-#define X(id, name, type, def, min, max) \
-  if (((int32_t)p->name < (int32_t)(min)) || ((int32_t)p->name > (int32_t)(max))) { return false; }
-  BMS_PARAM_TABLE(X)
-#undef X
-
   /* A curva OCV tem de ser crescente: o SOC sai dela ao contrario. Quem troca a
    * curva ponto a ponto manda os que sobem de cima para baixo e depois os que
    * descem de baixo para cima; assim nenhum passo intermediario e recusado. */
@@ -69,6 +65,17 @@ static bool in_range(const bms_params_t *p)
          (p->board_resume_dc < p->board_cut_dc) &&
          (p->board_derate_start_dc <= p->board_derate_stop_dc) &&
          (p->bal_stop_mv < p->bal_start_mv);
+}
+
+/** Tabela inteira na faixa normal e coerente: so assim vai para a flash. */
+static bool in_range(const bms_params_t *p)
+{
+#define X(id, name, type, def, min, max) \
+  if (((int32_t)p->name < (int32_t)(min)) || ((int32_t)p->name > (int32_t)(max))) { return false; }
+  BMS_PARAM_TABLE(X)
+#undef X
+
+  return coherent(p);
 }
 
 void bms_params_defaults(void)
@@ -172,7 +179,28 @@ bool bms_params_set(uint8_t id, int32_t value)
   BMS_PARAM_TABLE(X)
 #undef X
 
-  if (!found || !in_range(&p))
+  if (!found || !coherent(&p))   /* outro campo pode estar forcado: nao olha a faixa dele */
+  {
+    return false;
+  }
+
+  bms.params = p;
+  s_revision++;
+  return true;
+}
+
+bool bms_params_force(uint8_t id, int32_t value)
+{
+  bms_params_t p = bms.params;
+  bool found = false;
+
+#define X(pid, name, min, max) \
+  if (id == (pid)) { if ((value < (int32_t)(min)) || (value > (int32_t)(max))) { return false; } \
+                     p.name = (__typeof__(p.name))value; found = true; }
+  BMS_PARAM_FORCE_TABLE(X)
+#undef X
+
+  if (!found || !coherent(&p))
   {
     return false;
   }

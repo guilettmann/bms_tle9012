@@ -29,6 +29,7 @@ class SimuladorBMS(threading.Thread):
         self.travada = 0
         self.vida = 0
         self.params = {p[0]: 0 for p in P.PARAMS}
+        self.id = {p[1]: p[0] for p in P.PARAMS}
         defaults = {'cell_ov_mv': 4190, 'cell_uv_mv': 2550, 'cell_hyst_mv': 200, 'delta_warn_mv': 100,
                     'cell_ot_dc': 550, 'cell_ot_clear_dc': 500, 'cell_ut_dc': -200, 'cell_ut_clear_dc': -150,
                     'board_derate_start_dc': 750, 'board_derate_stop_dc': 900, 'board_cut_dc': 950,
@@ -42,6 +43,7 @@ class SimuladorBMS(threading.Thread):
         self.ids_ocv = [p[0] for p in P.PARAMS if p[1].startswith('ocv_')]
         for p in P.PARAMS:
             self.params[p[0]] = defaults.get(p[1], 0)
+        self.defaults = dict(self.params)
 
     def envia(self, can_id, d):
         try:
@@ -90,13 +92,20 @@ class SimuladorBMS(threading.Thread):
             tp = [v for g, v in enumerate(temps) if v is not None and g % self.tpn == 0]
             delta = [f[0] for f in P.FALHAS].index('CELL_DELTA')
             ativas = 1 << delta if max(cel) - vmin > 0.1 else 0              # CELL_DELTA (aviso)
+            nomes = [f[0] for f in P.FALHAS]                                 # OV, UV e descarga travam, como no BMS
+            lim = {n: self.params[i] for n, i in self.id.items()}
+            trip = [n for n, c in (('CELL_OV', max(cel) * 1000 >= lim['cell_ov_mv']), ('CELL_UV', vmin * 1000 <= lim['cell_uv_mv']),
+                                   ('PACK_OVERCURRENT', i_a > lim['cur_dis_max_a'])) if c]
+            for n_ in trip:
+                ativas |= 1 << nomes.index(n_)
+                self.travada |= 1 << nomes.index(n_)
             agora = time.time()
             # quadros, nos mesmos periodos do firmware
             if agora >= prox['status']:
                 prox['status'] = agora + 0.1
-                f = 0x08 | 0x10 | (0x04 if gbal else 0) | (0x40 if self.bal_hab else 0) | 0x80 | (0x02 if self.travada else 0)
+                f = 0x08 | 0x10 | (0x04 if gbal else 0) | (0x40 if self.bal_hab else 0) | (0x02 if self.travada else 0x80)
                 self.vida = (self.vida + 1) & 0xFF
-                top = delta if ativas else 0xFF
+                top = nomes.index(trip[0]) if trip else delta if ativas else 0xFF
                 self.envia(P.ID_STATUS, struct.pack('<BBBBBBH', f, top, 0, 0, 2, self.vida, bin(ativas).count('1')))
             if agora >= prox['pack']:
                 prox['pack'] = agora + 0.1
@@ -124,7 +133,7 @@ class SimuladorBMS(threading.Thread):
                 self.envia(P.ID_LINK, struct.pack('<HBBBBBB', 116, 17, 125, 0, 0, 0, 0))
             if agora >= prox['ver']:
                 prox['ver'] = agora + 1.0
-                self.envia(P.ID_VERSION, bytes([2, 3, 0, 2, self.nos, self.cpn, self.tpn, 0]))
+                self.envia(P.ID_VERSION, bytes([2, 4, 0, 2, self.nos, self.cpn, self.tpn, 0]))
             if agora >= prox['mux']:
                 prox['mux'] = agora + 0.02
                 self.envia(P.ID_CELLR, [fc] + [x for j in range(3) for x in struct.pack('<H', 7020 if 3 * fc + j == 17 else 6050 + 90 * ((7 * (3 * fc + j)) % 9 - 4))])
@@ -161,16 +170,20 @@ class SimuladorBMS(threading.Thread):
                 ack[3:7] = struct.pack('<i', self.params[d[1]])
             else:
                 r = 1
-        elif d[0] == P.CMD_PARAM_SET:
+        elif d[0] in (P.CMD_PARAM_SET, P.CMD_PARAM_FORCE):
             v = struct.unpack_from('<i', d, 2)[0]
-            lim = {p[0]: (p[4], p[5]) for p in P.PARAMS}.get(d[1])
+            lim = ({p[0]: (p[4], p[5]) for p in P.PARAMS} if d[0] == P.CMD_PARAM_SET else P.FORCADOS).get(d[1])
             novo = {**self.params, d[1]: v}
             curva = [novo[i] for i in self.ids_ocv]        # igual ao BMS: a curva tem de ser crescente
-            if lim and lim[0] <= v <= lim[1] and all(a < b for a, b in zip(curva, curva[1:])):
+            if lim and lim[0] <= v <= lim[1] and all(a < b for a, b in zip(curva, curva[1:])) and P.regra_quebrada(novo) is None:
                 self.params = novo
             else:
                 r = 1
-        elif d[0] in (P.CMD_PARAM_SAVE, P.CMD_PARAM_DEFAULTS, P.CMD_CURRENT_ZERO, P.CMD_SOC_RESTART):
+        elif d[0] == P.CMD_PARAM_SAVE:                         # fora da faixa normal nao vai para a flash
+            r = int(any(not p[4] <= self.params[p[0]] <= p[5] for p in P.PARAMS))
+        elif d[0] == P.CMD_PARAM_DEFAULTS:
+            self.params = dict(self.defaults)
+        elif d[0] in (P.CMD_CURRENT_ZERO, P.CMD_SOC_RESTART):
             pass
         else:
             r = 0xFF

@@ -660,7 +660,7 @@ class Janela(QtWidgets.QMainWindow):
         w = QtWidgets.QWidget()
         v = QtWidgets.QVBoxLayout(w)
         v.addWidget(QtWidgets.QLabel('Digite em "Novo valor" e clique em Enviar. O BMS usa na hora, mas só guarda depois de '
-                                     '"Salvar na flash". Valor fora da faixa é recusado pela interface e pelo BMS.'))
+                                     '"Salvar na flash". Fora da faixa, a interface pede confirmação (para testar uma proteção).'))
         self.tab_par = tabela(['Grupo', 'Parâmetro', 'O que faz', 'Valor no BMS', 'Novo valor', 'Unidade', 'Faixa', 'ID'])
         self.par_linhas = []
         grupos = {}
@@ -833,7 +833,7 @@ class Janela(QtWidgets.QMainWindow):
             QtCore.QTimer.singleShot(15 * k, lambda pid=p[0]: self.envia(P.cmd_param_get(pid)))
 
     def enviar_parametros(self):
-        envios = []
+        envios, fora = [], []
         for r, (pid, nome, tipo, dflt, mn, mx) in enumerate(self.par_linhas):
             txt = self.tab_par.item(r, 4).text().strip()
             if not txt:
@@ -845,17 +845,46 @@ class Janela(QtWidgets.QMainWindow):
                 QtWidgets.QMessageBox.warning(self, 'Valor inválido', '%s: "%s"' % (nome, txt))
                 return
             if not mn <= bruto <= mx:
-                QtWidgets.QMessageBox.warning(self, 'Fora da faixa', '%s: %s fora de %g … %g' % (nome, txt, mn / esc, mx / esc))
-                return
+                fmn, fmx = P.FORCADOS.get(pid, (mn, mx))
+                if not fmn <= bruto <= fmx:
+                    QtWidgets.QMessageBox.warning(self, 'Fora da faixa', '%s: o BMS não aceita %g %s, nem com confirmação.\n\nO limite é de %g a %g %s.' % (
+                        nome, bruto / esc, un, fmn / esc, fmx / esc, un))
+                    return
+                fora.append((pid, '%s = %g %s   (normal: %g a %g)' % (nome, bruto / esc, un, mn / esc, mx / esc)))
             envios.append((r, pid, bruto))
+        if not envios or self.bus is None:
+            return
+        ruim = P.regra_quebrada({**self.params_val, **{pid: v for _, pid, v in envios}})
+        if ruim:
+            a, b = (next(p for p in P.PARAMS if p[0] == i) for i in ruim)
+            alvo = {**self.params_val, **{pid: v for _, pid, v in envios}}
+            x, y = ('%g %s' % (alvo[p[0]] / P.unidade_parametro(p[1])[1], P.unidade_parametro(p[1])[0]) for p in (a, b))
+            QtWidgets.QMessageBox.warning(self, 'Valores não combinam', '%s (%s) tem de ficar abaixo de %s (%s).\n\nMude os dois e envie juntos.' % (a[1], x, b[1], y))
+            return
+        if fora:
+            v = tuple(int(x) for x in (self.estado.versao or '0.0.0').split('.'))
+            if v < (2, 4, 0):
+                QtWidgets.QMessageBox.warning(self, 'Fora da faixa', 'O firmware da placa (%s) não aceita valor fora da faixa. Grave o 2.4.0 ou mais novo.' % (self.estado.versao or '?'))
+                return
+            if QtWidgets.QMessageBox.warning(self, 'Fora da faixa normal', 'Fora da faixa normal:\n\n%s\n\nIsto pode disparar a proteção e abrir o SDC. '
+                    'Vale só até desligar o BMS: não dá para salvar na flash.\n\nQuer mudar mesmo assim?' % '\n'.join(t for _, t in fora),
+                    QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No, QtWidgets.QMessageBox.No) != QtWidgets.QMessageBox.Yes:
+                return
+        forcar = {pid for pid, _ in fora}
         envios = B.ordena_envio(envios, self.params_val)
         for n, (r, pid, bruto) in enumerate(envios):
-            QtCore.QTimer.singleShot(15 * n, lambda pid=pid, b=bruto: self.envia(P.cmd_param_set(pid, b)))
+            quadro = (P.cmd_param_force if pid in forcar else P.cmd_param_set)(pid, bruto)
+            QtCore.QTimer.singleShot(15 * n, lambda q=quadro: self.envia(q))
             self.tab_par.item(r, 4).setText('')
         QtCore.QTimer.singleShot(15 * len(envios) + 150, self.ler_parametros)
         self.status.showMessage('%d parâmetro(s) enviados (ainda não salvos na flash)' % len(envios), 6000)
 
     def salvar_parametros(self):
+        fora = [p[1] for p in P.PARAMS if not p[4] <= self.params_val.get(p[0], p[4]) <= p[5]]
+        if fora:
+            QtWidgets.QMessageBox.warning(self, 'Salvar na flash', 'O BMS não salva com valor fora da faixa normal:\n\n%s\n\n'
+                'Volte o valor (ou use "Voltar aos defaults") e salve depois.' % '\n'.join(fora))
+            return
         if QtWidgets.QMessageBox.question(self, 'Salvar na flash', 'Gravar a tabela atual de parâmetros na flash do BMS?') == QtWidgets.QMessageBox.Yes:
             self.envia(P.cmd(P.CMD_PARAM_SAVE))
 
@@ -903,7 +932,7 @@ class Janela(QtWidgets.QMainWindow):
         e = self.estado
         nomes = {P.CMD_FAULT_RESET: 'reset de falhas', P.CMD_BAL_ENABLE: 'balanceamento', P.CMD_PARAM_SET: 'parâmetro',
                  P.CMD_PARAM_SAVE: 'salvar na flash', P.CMD_PARAM_DEFAULTS: 'defaults', P.CMD_PARAM_GET: 'ler parâmetro',
-                 P.CMD_CURRENT_ZERO: 'zerar corrente', P.CMD_SOC_RESTART: 'recomeçar SOC'}
+                 P.CMD_CURRENT_ZERO: 'zerar corrente', P.CMD_SOC_RESTART: 'recomeçar SOC', P.CMD_PARAM_FORCE: 'parâmetro fora da faixa'}
         while len(e.ack):
             t, c, r, d = e.ack.popleft()
             if c == P.CMD_PARAM_GET and r == 0:
@@ -913,7 +942,7 @@ class Janela(QtWidgets.QMainWindow):
                 continue
             res = {0: 'ok', 1: 'recusado', 0xFE: 'quadro curto', 0xFF: 'comando desconhecido ou bloqueado'}.get(r, '0x%02X' % r)
             self.log_ack.appendPlainText('%s  %s: %s' % (time.strftime('%H:%M:%S', time.localtime(t)), nomes.get(c, '0x%02X' % c), res))
-            if c in (P.CMD_PARAM_SET, P.CMD_PARAM_SAVE, P.CMD_SOC_RESTART) and r != 0:
+            if c in (P.CMD_PARAM_SET, P.CMD_PARAM_FORCE, P.CMD_PARAM_SAVE, P.CMD_SOC_RESTART) and r != 0:
                 self.status.showMessage('O BMS recusou: %s' % nomes.get(c), 8000)
             elif c in (P.CMD_PARAM_SAVE, P.CMD_SOC_RESTART):
                 self.status.showMessage('BMS: %s, ok' % nomes[c], 8000)
@@ -923,6 +952,7 @@ class Janela(QtWidgets.QMainWindow):
             if p[0] == pid:
                 un, esc = P.unidade_parametro(p[1])
                 self.tab_par.item(r, 3).setText('%g' % (val / esc))
+                self.tab_par.item(r, 3).setForeground(QtGui.QColor(TEXTO if p[4] <= val <= p[5] else RISCO))
                 lim = {'cell_ov_mv': ('ov', 1000), 'cell_uv_mv': ('uv', 1000), 'cell_ot_dc': ('ot', 10), 'cell_ut_dc': ('ut', 10),
                        'board_cut_dc': ('placa_corte', 10), 'board_derate_start_dc': ('placa_derate', 10)}.get(p[1])
                 if lim:

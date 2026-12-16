@@ -49,7 +49,7 @@
 
 /** Versao do firmware, publicada na CAN e no estado do depurador. */
 #define BMS_FW_VERSION_MAJOR  2u
-#define BMS_FW_VERSION_MINOR  3u
-#define BMS_FW_VERSION_PATCH  2u
+#define BMS_FW_VERSION_MINOR  4u
+#define BMS_FW_VERSION_PATCH  0u
 
 #endif /* CFG_MODE_H */

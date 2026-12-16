@@ -21,12 +21,12 @@ ID_CMD, ID_ACK = 0x6F0, 0x6F1
 
 CMD_FAULT_RESET, CMD_INJECT, CMD_BAL_ENABLE, CMD_PARAM_SET, CMD_PARAM_SAVE = 0x01, 0x02, 0x03, 0x04, 0x05
 CMD_PARAM_DEFAULTS, CMD_FORCE_OUT, CMD_FORCE_BAL, CMD_PARAM_GET, CMD_CURRENT_ZERO = 0x06, 0x07, 0x08, 0x09, 0x0A
-CMD_SOC_RESTART = 0x0B
+CMD_SOC_RESTART, CMD_PARAM_FORCE = 0x0B, 0x0C
 
 MODOS = {0: 'VEICULO', 1: 'BANCADA', 2: 'SIMULACAO'}
 INVALIDO = -32768      # INT16_MIN: sensor sem leitura valida
 
-__version__ = '1.2.0'
+__version__ = '1.3.0'
 
 CFG_DIR = os.path.normpath(os.path.join(os.path.dirname(__file__), '..', 'bms_tle9012', 'Core', 'Inc', 'config'))
 
@@ -65,6 +65,14 @@ def tabela_parametros():
     return out or (list(_T.PARAMS) if _T else [])
 
 
+def tabela_forcada():
+    """{id: (min, max)}: faixa estendida, que o BMS so aceita com CMD_PARAM_FORCE (teste de protecao)."""
+    s = _ler('cfg_params.h')
+    out = {int(i, 16): (int(a), int(b)) for i, a, b in
+           re.findall(r'X\((0x[0-9A-Fa-f]+)u?,\s*\w+,\s*(-?\d+),\s*(-?\d+)\)', s or '')}
+    return out or dict(getattr(_T, 'FORCADOS', {}))
+
+
 def unidade_parametro(nome):
     if nome.endswith('_mv'):
         return 'mV', 1
@@ -87,6 +95,23 @@ def unidade_parametro(nome):
 
 FALHAS = tabela_falhas()
 PARAMS = tabela_parametros()
+FORCADOS = tabela_forcada()
+
+
+# (menor, maior, pode ser igual): o BMS recusa um valor que quebre uma destas (coherent(), bms_params.c)
+REGRAS = (('cell_uv_mv', 'cell_ov_mv', False), ('cell_ot_clear_dc', 'cell_ot_dc', False), ('cell_ut_dc', 'cell_ut_clear_dc', False),
+          ('board_resume_dc', 'board_cut_dc', False), ('board_derate_start_dc', 'board_derate_stop_dc', True),
+          ('bal_stop_mv', 'bal_start_mv', False))
+
+
+def regra_quebrada(vals):
+    """Primeira regra que {id: valor} nao cumpre, como (id menor, id maior); None se estiver tudo certo."""
+    ids = {p[1]: p[0] for p in PARAMS}
+    for a, b, igual in REGRAS:
+        x, y = vals.get(ids.get(a)), vals.get(ids.get(b))
+        if x is not None and y is not None and not (x < y or (igual and x == y)):
+            return ids[a], ids[b]
+    return None
 
 
 class EstadoBMS:
@@ -256,6 +281,10 @@ def cmd(b0, *args):
 
 def cmd_param_set(pid, valor):
     return bytes([CMD_PARAM_SET, pid]) + struct.pack('<i', int(valor)) + b'\x00\x00'
+
+
+def cmd_param_force(pid, valor):
+    return bytes([CMD_PARAM_FORCE, pid]) + struct.pack('<i', int(valor)) + b'\x00\x00'
 
 
 def cmd_param_get(pid):

@@ -292,6 +292,10 @@ static uint8_t handle_cmd(const uint8_t *d, uint8_t len, uint8_t *ack)
       if (len < 6u) { return 0xFEu; }
       return bms_params_set(d[1], get32(&d[2])) ? 0u : 1u;
 
+    case BMS_CAN_CMD_PARAM_FORCE:
+      if (len < 6u) { return 0xFEu; }
+      return bms_params_force(d[1], get32(&d[2])) ? 0u : 1u;
+
     case BMS_CAN_CMD_PARAM_GET:
     {
       int32_t v = 0;

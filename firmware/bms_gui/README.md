@@ -46,6 +46,14 @@ BMS usa um valor só de cada R e C: a média dos pontos de SOC. A curva OCV vai 
 Ordem: carregar, **Enviar ao BMS**, **Salvar na flash** e, com o pack parado há 30 min ou mais,
 **Recomeçar SOC**.
 
+## Testar uma proteção (aba Parâmetros)
+
+Valor fora da faixa normal pede confirmação, por exemplo para provocar a sobretensão na inspeção. O
+BMS só aceita ir além da faixa para o lado que desarma antes, e só em OV, UV, OT, UT e corrente. O
+valor vale até desligar: não vai para a flash. Precisa do firmware 2.4.0 ou mais novo.
+
+Depois do teste: volte o valor e clique em **Reset de falhas travadas**.
+
 ## Ixxat
 
 Instale o driver **VCI 4** da HMS/Ixxat. Na interface escolha **Ixxat**, canal `0`,

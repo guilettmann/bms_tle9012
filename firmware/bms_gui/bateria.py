@@ -80,10 +80,20 @@ def ordem_ocv(atual, novo):
 
 
 def ordena_envio(envios, lidos):
-    """[(linha, id, valor)] da aba Parametros com os pontos da curva OCV na ordem que o BMS aceita."""
+    """[(linha, id, valor)] da aba Parametros na ordem que o BMS aceita: nenhum passo quebra uma regra."""
+    vals, falta, ordem = dict(lidos), _ordena_ocv(envios, lidos), []
+    while falta:
+        e = next((e for e in falta if P.regra_quebrada({**vals, e[1]: e[2]}) is None), falta[0])
+        falta.remove(e)
+        ordem.append(e)
+        vals[e[1]] = e[2]
+    return ordem
+
+
+def _ordena_ocv(envios, lidos):
     ids = [p[0] for p in P.PARAMS if p[1] in NOMES_OCV]
     if any(i not in lidos for i in ids):
-        return envios
+        return list(envios)
     por_id = {e[1]: e for e in envios}
     atual = [lidos[i] for i in ids]
     ordem = ordem_ocv(atual, [por_id[i][2] if i in por_id else a for i, a in zip(ids, atual)])

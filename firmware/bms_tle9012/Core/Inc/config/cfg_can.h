@@ -131,6 +131,7 @@
 #define BMS_CAN_CMD_PARAM_GET       0x09u  /* b1 = id; ACK traz o valor em b2..5         */
 #define BMS_CAN_CMD_CURRENT_ZERO    0x0Au  /* mede o zero do sensor agora (com corrente zero!) */
 #define BMS_CAN_CMD_SOC_RESTART     0x0Bu  /* recomeca o SOC pela tensao (pack em repouso)     */
+#define BMS_CAN_CMD_PARAM_FORCE     0x0Cu  /* como PARAM_SET, na faixa estendida (nao salva)   */
 
 /** Comandos de teste (INJECT, FORCE_*) so sao aceitos pela CAN se isto for 1. */
 #if BMS_IS_VEHICLE
