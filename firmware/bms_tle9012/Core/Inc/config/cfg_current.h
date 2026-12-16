@@ -36,10 +36,12 @@
 #define CFG_CURRENT_VALID_MAX_MV    4600u
 
 /* --- ADC --- */
-/** Referencia do ADC (VDDA). Sem o VREFINT no .ioc, vale o 3,3 V nominal da
- *  placa: o erro do regulador (~1-2 %) entra direto no ganho da corrente. O zero
- *  nao e afetado (e medido no boot). Medir o 3V3 da placa e por aqui melhora. */
-#define CFG_CURRENT_VDDA_MV         3300u
+/** A referencia do ADC (Vref+ = VDDA, JP8 em 2-3) e medida o tempo todo pelo
+ *  VREFINT do chip, entao o erro do regulador nao entra na corrente. Sobra o da
+ *  calibracao de fabrica: 3,0 V +-10 mV, ou +-0,33 % [stm32g4xx_ll_adc.h].
+ *  Fora da faixa abaixo a leitura e invalida (falha CURRENT_SENSOR). */
+#define CFG_CURRENT_VDDA_MIN_MV     2900u
+#define CFG_CURRENT_VDDA_MAX_MV     3600u
 
 /* --- Condicionamento --- */
 #define CFG_CURRENT_DIV_R_TOP_OHM     10000u  /* R5 */

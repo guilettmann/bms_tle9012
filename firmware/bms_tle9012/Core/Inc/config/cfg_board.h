@@ -11,7 +11,7 @@
  *   PB0   GPIO_Output, nivel inicial HIGH        nSleep do TLE9015
  *   PA5   LD2 (BSP da Nucleo)                    LED de vida
  *   PC4/PC5  USART1 2 Mbit/s, MSB first, DMA     iso UART
- *   PA0   ADC1_IN1, 1 rank, continuo, oversampling x16, DMA1_Ch3 circular
+ *   PA0   ADC1_IN1 (rank 1) + VREFINT (rank 2), continuo, oversampling x16, DMA1_Ch3 circular
  *   PA11/PA12  FDCAN1, 500 kbit/s (17/4/15/4), 1 filtro padrao, auto-retransmissao
  *   IWDG  Prescaler 32, Reload 500 (= CFG_IWDG_TIMEOUT_MS), Window 4095
  *   PB4   GPIO_Input                             SDC_3V3 (estado do SDC), placa master
@@ -137,12 +137,12 @@
  * ==========================================================================
  * O .ioc precisa estar assim (o firmware confere e, se nao bater, desliga o
  * sensor em vez de ler errado):
- *   - 1 conversao: Rank 1 = IN1 (PA0), 92,5 ciclos
+ *   - 2 conversoes: Rank 1 = IN1 (PA0), 92,5 ciclos; Rank 2 = VREFINT, 247,5 ciclos
  *   - conversao continua, DMA Continuous Requests, oversampling x16 / shift 4
  *   - DMA1 Channel 3, circular, meia palavra
  *
- * Conversoes guardadas no buffer circular. Cada uma leva ~40 us (oversampling
- * x16 de 105 ciclos a 42,5 MHz), entao 32 cobrem ~1,3 ms de sinal. */
-#define CFG_CURRENT_ADC_BUF_SCANS   32u
+ * Varreduras guardadas no buffer circular. Cada uma leva ~137 us a 42,5 MHz com
+ * oversampling x16 (sensor 105 ciclos, VREFINT 260), entao 16 cobrem ~2,2 ms. */
+#define CFG_CURRENT_ADC_BUF_SCANS   16u
 
 #endif /* CFG_BOARD_H */

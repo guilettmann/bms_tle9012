@@ -36,16 +36,17 @@ static int32_t read_sensor_uv(void)
   bms.cur.adc_mv  = (uint16_t)(pin / 1000);
   return (int32_t)((pin * DIV_SUM) / DIV_BOT);
 #else
-  /* Media do buffer do DMA (~1,3 ms de sinal): nao bloqueia. */
+  /* Media do buffer do DMA (~2,2 ms de sinal): nao bloqueia. */
   uint16_t vdda = 0u;
   int32_t  pin  = 0;
 
-  if (!port_adc_read(&vdda, &pin))
+  const bool ok = port_adc_read(&vdda, &pin);
+
+  bms.cur.vdda_mv = vdda;   /* guarda mesmo fora da faixa, para diagnostico */
+  if (!ok)
   {
     return -1;
   }
-  bms.cur.vdda_mv = vdda;
-
   bms.cur.adc_mv = (uint16_t)(pin / 1000);
   return (int32_t)(((int64_t)pin * DIV_SUM) / DIV_BOT);
 #endif
@@ -107,7 +108,7 @@ void bms_current_init(void)
   {
     return;
   }
-  /* O buffer do DMA nasce zerado: espera encher (~1,3 ms) antes de medir o zero. */
+  /* O buffer do DMA nasce zerado: espera encher (~2,2 ms) antes de medir o zero. */
   port_time_delay_ms(10u);
   #endif
   measure_zero();
