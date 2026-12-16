@@ -25,9 +25,11 @@
 #define CFG_PARAMS_REGION_SIZE      0x2000u      /* 8 KB por copia              */
 
 /** Marca e versao do formato. Mudou a struct bms_params_t? Incrementar a versao:
- *  copias de versao diferente sao ignoradas e o firmware volta aos defaults. */
+ *  copias de versao diferente sao ignoradas e o firmware volta aos defaults.
+ *  O mesmo vale para copias gravadas em outro BMS_MODE: os limites da bancada
+ *  (subtensao de 0,5 V, por exemplo) nunca valem no carro. */
 #define CFG_PARAMS_MAGIC            0x424D5350u  /* "BMSP" */
-#define CFG_PARAMS_VERSION          4u
+#define CFG_PARAMS_VERSION          5u
 
 /* ==========================================================================
  * Tabela de parametros alteraveis sem recompilar

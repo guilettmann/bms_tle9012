@@ -16,6 +16,7 @@ typedef struct
   uint32_t     magic;
   uint16_t     version;
   uint16_t     size;       /**< sizeof(bms_params_t), pega struct alterada     */
+  uint32_t     mode;       /**< BMS_MODE de quem gravou: bancada nao vale no carro */
   uint32_t     seq;        /**< contador de gravacao: a maior copia valida vale */
   bms_params_t p;
   uint32_t     crc;        /**< CRC32 de tudo acima                            */
@@ -87,6 +88,7 @@ static bool blob_valid(const params_blob_t *b)
   return (b->magic == CFG_PARAMS_MAGIC) &&
          (b->version == CFG_PARAMS_VERSION) &&
          (b->size == (uint16_t)sizeof(bms_params_t)) &&
+         (b->mode == (uint32_t)BMS_MODE) &&
          (b->crc == crc32_calc(b, (uint32_t)offsetof(params_blob_t, crc))) &&
          in_range(&b->p);
 }
@@ -131,6 +133,7 @@ bool bms_params_save(void)
   blob.magic   = CFG_PARAMS_MAGIC;
   blob.version = CFG_PARAMS_VERSION;
   blob.size    = (uint16_t)sizeof(bms_params_t);
+  blob.mode    = (uint32_t)BMS_MODE;
   blob.seq     = s_seq + 1u;
   blob.p       = bms.params;
   blob.crc     = crc32_calc(&blob, (uint32_t)offsetof(params_blob_t, crc));
