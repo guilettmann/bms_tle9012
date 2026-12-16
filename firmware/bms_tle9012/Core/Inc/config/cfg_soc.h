@@ -3,8 +3,8 @@
  * @brief   Dados da celula usados no SOC e na resistencia interna.
  *
  * TUDO AQUI E PROVISORIO ate sair o ensaio da equipe (HPPC + descarga lenta). Para
- * trocar a celula ou usar os dados proprios, so este arquivo muda. Valores do GRUPO
- * em paralelo (3P), a 25 C:
+ * trocar a celula, ou mandar os dados pela aba Bateria da interface (parametros), ou
+ * mudar so este arquivo. Valores do GRUPO em paralelo (3P), a 25 C:
  *
  *   tabela OCV, R0, R1, R2, tau1, tau2   artigo: Zatta et al., Batteries 2024 (P28A)
  *   capacidade                           minimo do datasheet: 2700 mAh [P28A, p. 1]
@@ -26,20 +26,40 @@
 #define CFG_SOC_CAP_MAH             8100u
 
 /** Tensao de repouso em mV, de 0 a 100 % em passos de 5 % (21 pontos, crescente).
- *  Sai da descarga lenta (C/20 ou mais lento) ou dos repousos longos do HPPC. */
-#define CFG_SOC_OCV_TABLE_MV \
-  { 2540u, 3183u, 3324u, 3426u, 3488u, 3531u, 3572u, 3615u, 3653u, 3689u, 3725u, \
-    3783u, 3834u, 3878u, 3919u, 3968u, 4025u, 4065u, 4084u, 4105u, 4172u }
+ *  Sai da descarga lenta (C/20 ou mais lento) ou dos repousos longos do HPPC.
+ *  Parametros da CAN 0x50 a 0x64: a interface do PC troca a curva inteira. */
+#define CFG_SOC_OCV_000             2540u
+#define CFG_SOC_OCV_005             3183u
+#define CFG_SOC_OCV_010             3324u
+#define CFG_SOC_OCV_015             3426u
+#define CFG_SOC_OCV_020             3488u
+#define CFG_SOC_OCV_025             3531u
+#define CFG_SOC_OCV_030             3572u
+#define CFG_SOC_OCV_035             3615u
+#define CFG_SOC_OCV_040             3653u
+#define CFG_SOC_OCV_045             3689u
+#define CFG_SOC_OCV_050             3725u
+#define CFG_SOC_OCV_055             3783u
+#define CFG_SOC_OCV_060             3834u
+#define CFG_SOC_OCV_065             3878u
+#define CFG_SOC_OCV_070             3919u
+#define CFG_SOC_OCV_075             3968u
+#define CFG_SOC_OCV_080             4025u
+#define CFG_SOC_OCV_085             4065u
+#define CFG_SOC_OCV_090             4084u
+#define CFG_SOC_OCV_095             4105u
+#define CFG_SOC_OCV_100             4172u
 
 /** Resistencia instantanea do grupo (queda em ~100 ms), em micro-ohm: 17,3 mohm / 3.
  *  Tambem e parametro da CAN (0x41). */
 #define CFG_SOC_R0_UOHM             5770u
 
-/** Quedas lentas do grupo: ramo rapido e ramo lento do ajuste do HPPC. */
+/** Quedas lentas do grupo: ramo rapido e ramo lento do ajuste do HPPC. tau = R x C,
+ *  em decimos de segundo. Parametros da CAN 0x43 a 0x46. */
 #define CFG_SOC_R1_UOHM             3100u
-#define CFG_SOC_TAU1_S              18.0f
+#define CFG_SOC_TAU1_DS             180u
 #define CFG_SOC_R2_UOHM             3400u
-#define CFG_SOC_TAU2_S              300.0f
+#define CFG_SOC_TAU2_DS             3000u
 
 /* ==========================================================================
  * Confianca: quanto cada fonte costuma errar
@@ -95,6 +115,9 @@
 /** Desvio de SOC de cada celula: so com corrente baixa, filtro lento. */
 #define CFG_SOC_CELL_MAX_MA         10000
 #define CFG_SOC_CELL_TAU_S          60.0f
+
+/** Recomecar o SOC pela tensao (comando da CAN) so com corrente abaixo disto. */
+#define CFG_SOC_RESTART_MAX_MA      2000
 
 /** Fora desta faixa nao e celula (divisor da placa de avaliacao): SOC invalido. */
 #define CFG_SOC_CELL_MIN_MV         2000u

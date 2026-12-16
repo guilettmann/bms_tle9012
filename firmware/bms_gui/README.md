@@ -27,6 +27,25 @@ python bms_gui.py
 
 `python bms_gui.py --sim` abre já ligada a um BMS simulado (não precisa de placa).
 
+## Aba Bateria
+
+O modelo da célula (OCV, R0, R1, C1, R2, C2 e capacidade). Clique num componente para mudar o
+valor, ou carregue o arquivo do ensaio. Os valores são de **uma célula**; a conversão para o grupo
+de 3 em paralelo é automática. Precisa do firmware 2.3.0 ou mais novo.
+
+Arquivos aceitos (`.csv` ou `.txt`, com nome nas colunas, vírgula ou ponto decimal):
+
+| Arquivo | Colunas |
+|---|---|
+| Curva OCV | `SOC` e `OCV` (V ou mV) |
+| Tabela do HPPC | `SOC`, `R0` (ou `Rs`), `R1`, `C1` (ou `tau1`), `R2`, `C2` (ou `tau2`); `T` se tiver mais de uma temperatura |
+
+Resistência em Ω ou em mΩ (nesse caso, com `mohm` no nome da coluna), capacitor em F, tau em s. O
+BMS usa um valor só de cada R e C: a média dos pontos de SOC. A curva OCV vai inteira, de 5 em 5 %.
+
+Ordem: carregar, **Enviar ao BMS**, **Salvar na flash** e, com o pack parado há 30 min ou mais,
+**Recomeçar SOC**.
+
 ## Ixxat
 
 Instale o driver **VCI 4** da HMS/Ixxat. Na interface escolha **Ixxat**, canal `0`,

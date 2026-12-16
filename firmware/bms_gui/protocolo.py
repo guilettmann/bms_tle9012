@@ -21,11 +21,12 @@ ID_CMD, ID_ACK = 0x6F0, 0x6F1
 
 CMD_FAULT_RESET, CMD_INJECT, CMD_BAL_ENABLE, CMD_PARAM_SET, CMD_PARAM_SAVE = 0x01, 0x02, 0x03, 0x04, 0x05
 CMD_PARAM_DEFAULTS, CMD_FORCE_OUT, CMD_FORCE_BAL, CMD_PARAM_GET, CMD_CURRENT_ZERO = 0x06, 0x07, 0x08, 0x09, 0x0A
+CMD_SOC_RESTART = 0x0B
 
 MODOS = {0: 'VEICULO', 1: 'BANCADA', 2: 'SIMULACAO'}
 INVALIDO = -32768      # INT16_MIN: sensor sem leitura valida
 
-__version__ = '1.1.0'
+__version__ = '1.2.0'
 
 CFG_DIR = os.path.normpath(os.path.join(os.path.dirname(__file__), '..', 'bms_tle9012', 'Core', 'Inc', 'config'))
 
@@ -79,6 +80,8 @@ def unidade_parametro(nome):
         return 'mAh', 1
     if nome.endswith('_uohm'):
         return 'mΩ', 1000
+    if nome.endswith('_ds'):
+        return 's', 10         # decimos de segundo
     return '', 1
 
 
@@ -287,5 +290,11 @@ DESC_PARAM = {
     'soc_cap_mah': ('SOC', 'Capacidade do grupo em paralelo (medida no ensaio)'),
     'soc_r0_uohm': ('SOC', 'Resistência de partida do grupo, a 25 °C'),
     'link_pct': ('Células', 'Fusible link aberto: resistência do grupo ÷ média que abre o SDC'),
+    'soc_r1_uohm': ('SOC', 'R1 do grupo (queda rápida)'),
+    'soc_tau1_ds': ('SOC', 'Tempo da queda rápida: τ1 = R1 × C1'),
+    'soc_r2_uohm': ('SOC', 'R2 do grupo (queda lenta)'),
+    'soc_tau2_ds': ('SOC', 'Tempo da queda lenta: τ2 = R2 × C2'),
 }
+DESC_PARAM.update({'ocv_%03d_mv' % s: ('Curva OCV', 'Tensão em repouso com %d %% de SOC (mais fácil pela aba Bateria)' % s)
+                   for s in range(0, 101, 5)})
 

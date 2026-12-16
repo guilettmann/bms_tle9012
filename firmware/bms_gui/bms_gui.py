@@ -18,6 +18,7 @@ import can
 import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtWidgets
 
+import bateria as B
 import gravador as G
 import protocolo as P
 
@@ -306,7 +307,7 @@ class Janela(QtWidgets.QMainWindow):
         self.abas = QtWidgets.QTabWidget()
         vc.addWidget(self.abas)
         v.addWidget(corpo)
-        for nome, fn in (('Visão geral', self._aba_geral), ('Células', self._aba_celulas), ('SOC e resistência', self._aba_soc), ('Temperaturas', self._aba_temps),
+        for nome, fn in (('Visão geral', self._aba_geral), ('Células', self._aba_celulas), ('SOC e resistência', self._aba_soc), ('Bateria', self._aba_bateria), ('Temperaturas', self._aba_temps),
                          ('Balanceamento', self._aba_bal), ('Falhas', self._aba_falhas), ('Histórico', self._aba_hist),
                          ('Parâmetros', self._aba_param), ('Comandos', self._aba_cmd), ('Gravar firmware', self._aba_gravar)):
             self.abas.addTab(fn(), nome)
@@ -441,6 +442,10 @@ class Janela(QtWidgets.QMainWindow):
     # ------------------------------------------------------------------ CSV
     def csv_toggle(self, on):
         if on:
+            if self.bus is None or not self.estado.online() or not self.estado.cel.size:
+                self.bt_csv.setChecked(False)
+                QtWidgets.QMessageBox.information(self, 'Gravar CSV', 'Conecte primeiro e espere aparecer BMS ONLINE.')
+                return
             nome, _ = QtWidgets.QFileDialog.getSaveFileName(self, 'Gravar CSV', time.strftime('bms_%Y%m%d_%H%M%S.csv'), 'CSV (*.csv)')
             if not nome:
                 self.bt_csv.setChecked(False)
@@ -465,14 +470,25 @@ class Janela(QtWidgets.QMainWindow):
             return
         f, w, t0, nc, nt = self.csv
         e = self.estado
-        if e.cel.size != nc or e.temp.size != nt:
-            return
         self._t_csv = time.time()
-        r = [round(self._t_csv - t0, 1), e.pack.get('pack_v'), e.corrente.get('i_a'), e.pack.get('min_v'), e.pack.get('max_v'),
+        t = round(self._t_csv - t0, 1)
+        if not e.online() or not e.cel.size:          # sem CAN: so o tempo, o resto vazio
+            self._linha_csv(w, f, [t] + [None] * (12 + nc + nt))
+            return
+        if e.cel.size != nc or e.temp.size != nt:
+            self.bt_csv.setChecked(False)
+            self.status.showMessage('CSV encerrado: o BMS ligado agora tem outro número de células.', 10000)
+            return
+        r = [t, e.pack.get('pack_v'), e.corrente.get('i_a'), e.pack.get('min_v'), e.pack.get('max_v'),
              e.temps_res.get('tmax'), e.temps_res.get('tplaca'), '|'.join(e.nomes_falhas(e.falhas_ativas)),
              '|'.join(e.nomes_falhas(e.falhas_travadas)), e.soc.get('min'), e.soc.get('medio'), e.rint.get('media'), e.rint.get('maior')]
-        r += ['' if np.isnan(x) else '%.3f' % x for x in e.cel] + ['' if np.isnan(x) else '%.1f' % x for x in e.temp]
-        w.writerow(r)
+        r += [None if np.isnan(x) else round(float(x), 3) for x in e.cel] + [None if np.isnan(x) else round(float(x), 1) for x in e.temp]
+        self._linha_csv(w, f, r)
+
+    @staticmethod
+    def _linha_csv(w, f, valores):
+        """Virgula decimal, para o Excel em portugues. No pandas: read_csv(arq, sep=';', decimal=',')."""
+        w.writerow(['' if x is None else str(x).replace('.', ',') if isinstance(x, float) else x for x in valores])
         f.flush()
 
     # ------------------------------------------------------------------ abas
@@ -523,7 +539,7 @@ class Janela(QtWidgets.QMainWindow):
         self.s_min = Cartao('SOC (menor célula)', '%')
         self.s_med = Cartao('SOC médio', '%')
         self.s_max = Cartao('SOC (maior célula)', '%')
-        self.s_link = Cartao('Fusible link: maior grupo ÷ média', '%')
+        self.s_link = Cartao('Pior grupo (fusible link)', '% de resistência')
         for k, c in enumerate((self.s_min, self.s_med, self.s_max, self.s_link)):
             g.addWidget(c, 0, k)
         g.addWidget(secao('Resistência interna por grupo em paralelo (inclui solda e barramento)'), 1, 0, 1, 4)
@@ -635,6 +651,10 @@ class Janela(QtWidgets.QMainWindow):
         self.cv_tpl = self.p_t.plot(pen=pg.mkPen(ROXO, width=2), name='Placa máx.')
         self.p_t.setXLink(self.p_pack)
         return w
+
+    def _aba_bateria(self):
+        self.bat = B.AbaBateria(self)
+        return self.bat
 
     def _aba_param(self):
         w = QtWidgets.QWidget()
@@ -828,6 +848,7 @@ class Janela(QtWidgets.QMainWindow):
                 QtWidgets.QMessageBox.warning(self, 'Fora da faixa', '%s: %s fora de %g … %g' % (nome, txt, mn / esc, mx / esc))
                 return
             envios.append((r, pid, bruto))
+        envios = B.ordena_envio(envios, self.params_val)
         for n, (r, pid, bruto) in enumerate(envios):
             QtCore.QTimer.singleShot(15 * n, lambda pid=pid, b=bruto: self.envia(P.cmd_param_set(pid, b)))
             self.tab_par.item(r, 4).setText('')
@@ -882,7 +903,7 @@ class Janela(QtWidgets.QMainWindow):
         e = self.estado
         nomes = {P.CMD_FAULT_RESET: 'reset de falhas', P.CMD_BAL_ENABLE: 'balanceamento', P.CMD_PARAM_SET: 'parâmetro',
                  P.CMD_PARAM_SAVE: 'salvar na flash', P.CMD_PARAM_DEFAULTS: 'defaults', P.CMD_PARAM_GET: 'ler parâmetro',
-                 P.CMD_CURRENT_ZERO: 'zerar corrente'}
+                 P.CMD_CURRENT_ZERO: 'zerar corrente', P.CMD_SOC_RESTART: 'recomeçar SOC'}
         while len(e.ack):
             t, c, r, d = e.ack.popleft()
             if c == P.CMD_PARAM_GET and r == 0:
@@ -892,8 +913,10 @@ class Janela(QtWidgets.QMainWindow):
                 continue
             res = {0: 'ok', 1: 'recusado', 0xFE: 'quadro curto', 0xFF: 'comando desconhecido ou bloqueado'}.get(r, '0x%02X' % r)
             self.log_ack.appendPlainText('%s  %s: %s' % (time.strftime('%H:%M:%S', time.localtime(t)), nomes.get(c, '0x%02X' % c), res))
-            if c in (P.CMD_PARAM_SET, P.CMD_PARAM_SAVE) and r != 0:
+            if c in (P.CMD_PARAM_SET, P.CMD_PARAM_SAVE, P.CMD_SOC_RESTART) and r != 0:
                 self.status.showMessage('O BMS recusou: %s' % nomes.get(c), 8000)
+            elif c in (P.CMD_PARAM_SAVE, P.CMD_SOC_RESTART):
+                self.status.showMessage('BMS: %s, ok' % nomes[c], 8000)
 
     def _mostra_param(self, pid, val):
         for r, p in enumerate(self.par_linhas):
@@ -928,6 +951,8 @@ class Janela(QtWidgets.QMainWindow):
             self.lb_on.set(False, 'SEM RESPOSTA')
         self.lb_info.setText('firmware %s   |   modo %s   |   %d CSCs × %d células   |   %.0f quadros/s   |   perdidos %d' % (
             e.versao or '?', P.MODOS.get(e.modo, '?'), e.nos, e.cel_por_no, fps, e.vida_perdidos))
+        self._grava_csv()
+        self.bat.atualiza()
         if not e.ultimo:
             return
         self._geral()
@@ -937,7 +962,6 @@ class Janela(QtWidgets.QMainWindow):
         self._balanceamento()
         self._falhas()
         self._historico()
-        self._grava_csv()
 
     def _geral(self):
         e, L = self.estado, self.limites
@@ -1045,8 +1069,8 @@ class Janela(QtWidgets.QMainWindow):
         self.s_med.set(z.get('medio') if ok else None, '%.1f', sub='± %.1f' % z['duvida'] if ok else sem)
         self.s_max.set(z.get('max') if ok else None, '%.1f', sub=sem)
         aberto = bool(medida and k and k['relacao'] >= k['limite'])
-        self.s_link.set(k.get('relacao') if medida else None, '%.0f', cor=RISCO if aberto else None,
-                        sub=('%sgrupo %d, abre o SDC em %d %%' % ('LINK ABERTO? ' if aberto else '', k['idx'] + 1, k['limite'])) if medida and k else
+        self.s_link.set(k['relacao'] - 100 if medida and k else None, '%+.0f', cor=RISCO if aberto else None,
+                        sub=('%sgrupo %d, abre o SDC em %+d %%' % ('LINK ABERTO? ' if aberto else '', k['idx'] + 1, k['limite'] - 100)) if medida and k else
                         'esperando degrau de corrente' if ok else sem)
         if not self.p_soc.isVisible():
             return

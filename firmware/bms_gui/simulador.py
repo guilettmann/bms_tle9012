@@ -34,7 +34,12 @@ class SimuladorBMS(threading.Thread):
                     'board_derate_start_dc': 750, 'board_derate_stop_dc': 900, 'board_cut_dc': 950,
                     'board_resume_dc': 850, 'bal_enable': 1, 'bal_start_mv': 10, 'bal_stop_mv': 5,
                     'bal_min_cell_mv': 3500, 'bal_budget_mw': 3400, 'bal_max_groups': 7,
-                    'cur_dis_max_a': 105, 'cur_chg_max_a': 25, 'soc_cap_mah': 8100, 'soc_r0_uohm': 5770, 'link_pct': 125}
+                    'cur_dis_max_a': 105, 'cur_chg_max_a': 25, 'soc_cap_mah': 8100, 'soc_r0_uohm': 5770, 'link_pct': 125,
+                    'soc_r1_uohm': 3100, 'soc_tau1_ds': 180, 'soc_r2_uohm': 3400, 'soc_tau2_ds': 3000}
+        defaults.update(zip(['ocv_%03d_mv' % s for s in range(0, 101, 5)],
+                            (2540, 3183, 3324, 3426, 3488, 3531, 3572, 3615, 3653, 3689, 3725, 3783, 3834, 3878, 3919,
+                             3968, 4025, 4065, 4084, 4105, 4172)))
+        self.ids_ocv = [p[0] for p in P.PARAMS if p[1].startswith('ocv_')]
         for p in P.PARAMS:
             self.params[p[0]] = defaults.get(p[1], 0)
 
@@ -119,7 +124,7 @@ class SimuladorBMS(threading.Thread):
                 self.envia(P.ID_LINK, struct.pack('<HBBBBBB', 116, 17, 125, 0, 0, 0, 0))
             if agora >= prox['ver']:
                 prox['ver'] = agora + 1.0
-                self.envia(P.ID_VERSION, bytes([2, 1, 0, 2, self.nos, self.cpn, self.tpn, 0]))
+                self.envia(P.ID_VERSION, bytes([2, 3, 0, 2, self.nos, self.cpn, self.tpn, 0]))
             if agora >= prox['mux']:
                 prox['mux'] = agora + 0.02
                 self.envia(P.ID_CELLR, [fc] + [x for j in range(3) for x in struct.pack('<H', 7020 if 3 * fc + j == 17 else 6050 + 90 * ((7 * (3 * fc + j)) % 9 - 4))])
@@ -159,11 +164,13 @@ class SimuladorBMS(threading.Thread):
         elif d[0] == P.CMD_PARAM_SET:
             v = struct.unpack_from('<i', d, 2)[0]
             lim = {p[0]: (p[4], p[5]) for p in P.PARAMS}.get(d[1])
-            if lim and lim[0] <= v <= lim[1]:
-                self.params[d[1]] = v
+            novo = {**self.params, d[1]: v}
+            curva = [novo[i] for i in self.ids_ocv]        # igual ao BMS: a curva tem de ser crescente
+            if lim and lim[0] <= v <= lim[1] and all(a < b for a, b in zip(curva, curva[1:])):
+                self.params = novo
             else:
                 r = 1
-        elif d[0] in (P.CMD_PARAM_SAVE, P.CMD_PARAM_DEFAULTS, P.CMD_CURRENT_ZERO):
+        elif d[0] in (P.CMD_PARAM_SAVE, P.CMD_PARAM_DEFAULTS, P.CMD_CURRENT_ZERO, P.CMD_SOC_RESTART):
             pass
         else:
             r = 0xFF

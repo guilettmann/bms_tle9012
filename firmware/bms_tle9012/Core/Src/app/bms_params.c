@@ -31,12 +31,35 @@ static uint32_t s_revision;
  * Faixas
  * ========================================================================== */
 
+void bms_params_ocv(const bms_params_t *p, uint16_t mv[BMS_OCV_POINTS])
+{
+  const uint16_t v[BMS_OCV_POINTS] =
+  {
+    p->ocv_000_mv, p->ocv_005_mv, p->ocv_010_mv, p->ocv_015_mv, p->ocv_020_mv,
+    p->ocv_025_mv, p->ocv_030_mv, p->ocv_035_mv, p->ocv_040_mv, p->ocv_045_mv,
+    p->ocv_050_mv, p->ocv_055_mv, p->ocv_060_mv, p->ocv_065_mv, p->ocv_070_mv,
+    p->ocv_075_mv, p->ocv_080_mv, p->ocv_085_mv, p->ocv_090_mv, p->ocv_095_mv,
+    p->ocv_100_mv
+  };
+  memcpy(mv, v, sizeof(v));
+}
+
 static bool in_range(const bms_params_t *p)
 {
 #define X(id, name, type, def, min, max) \
   if (((int32_t)p->name < (int32_t)(min)) || ((int32_t)p->name > (int32_t)(max))) { return false; }
   BMS_PARAM_TABLE(X)
 #undef X
+
+  /* A curva OCV tem de ser crescente: o SOC sai dela ao contrario. Quem troca a
+   * curva ponto a ponto manda os que sobem de cima para baixo e depois os que
+   * descem de baixo para cima; assim nenhum passo intermediario e recusado. */
+  uint16_t ocv[BMS_OCV_POINTS];
+  bms_params_ocv(p, ocv);
+  for (uint32_t k = 1u; k < BMS_OCV_POINTS; k++)
+  {
+    if (ocv[k] <= ocv[k - 1u]) { return false; }
+  }
 
   /* Coerencia entre campos. */
   return (p->cell_uv_mv < p->cell_ov_mv) &&

@@ -313,6 +313,14 @@ static uint8_t handle_cmd(const uint8_t *d, uint8_t len, uint8_t *ack)
       bms.cur.zero_request = 1u;   /* so faz sentido com corrente zero no pack */
       return 0u;
 
+    case BMS_CAN_CMD_SOC_RESTART:
+      if ((bms.cur.valid == 0u) || (bms.cur.ma > CFG_SOC_RESTART_MAX_MA) || (bms.cur.ma < -CFG_SOC_RESTART_MAX_MA))
+      {
+        return 1u;                 /* com corrente, a tensao nao diz o SOC */
+      }
+      bms.soc.restart = 1u;
+      return 0u;
+
 #if CFG_CAN_ALLOW_TEST_CMDS
     case BMS_CAN_CMD_INJECT:
       if (len < 3u) { return 0xFEu; }

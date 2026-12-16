@@ -6,14 +6,15 @@
 #include "app/bms_soc.h"
 #include "app/bms_state.h"
 #include "app/bms_current.h"
+#include "app/bms_params.h"
 #include "app/soc_model.h"
 
 #include <math.h>
 
 #if CFG_SOC_ENABLE
 
-static const uint16_t s_ocv[] = CFG_SOC_OCV_TABLE_MV;
-_Static_assert((sizeof(s_ocv) / sizeof(s_ocv[0])) == SOC_OCV_POINTS, "Tabela OCV: 21 pontos");
+static uint16_t s_ocv[SOC_OCV_POINTS];
+_Static_assert(SOC_OCV_POINTS == BMS_OCV_POINTS, "Tabela OCV: mesmo numero de pontos nos parametros");
 
 static soc_ekf_t s_ekf;
 static uint8_t   s_started;
@@ -31,6 +32,7 @@ static float    s_link_xx;
 static float    s_link_xy[CFG_TOTAL_CELLS];
 static float    s_link_last[CFG_TOTAL_CELLS][CFG_SOC_LINK_CONFIRM];
 static uint8_t  s_link_pos;
+static uint8_t  s_link_ready;                /* recomecar o SOC nao apaga a suspeita de link aberto */
 
 static uint16_t s_prev_mv[CFG_TOTAL_CELLS]; /* ciclo anterior, para os degraus    */
 static int32_t  s_prev_ma;
@@ -54,15 +56,17 @@ static uint16_t permil(float soc)
 
 static soc_cfg_t config(void)
 {
+  bms_params_ocv(&bms.params, s_ocv);
+
   const soc_cfg_t c =
   {
     .ocv_mv  = s_ocv,
     .cap_as  = (float)bms.params.soc_cap_mah * 3.6f,
     .r0      = (float)bms.params.soc_r0_uohm * 1e-6f,
-    .r1      = (float)CFG_SOC_R1_UOHM * 1e-6f,
-    .r2      = (float)CFG_SOC_R2_UOHM * 1e-6f,
-    .tau1    = CFG_SOC_TAU1_S,
-    .tau2    = CFG_SOC_TAU2_S,
+    .r1      = (float)bms.params.soc_r1_uohm * 1e-6f,
+    .r2      = (float)bms.params.soc_r2_uohm * 1e-6f,
+    .tau1    = (float)bms.params.soc_tau1_ds * 0.1f,
+    .tau2    = (float)bms.params.soc_tau2_ds * 0.1f,
     .i_err_a = CFG_SOC_ERR_I_A,
     .v_err_v = CFG_SOC_ERR_V,
     .r_err   = CFG_SOC_ERR_R,
@@ -81,11 +85,18 @@ static void start(const soc_cfg_t *c, float v, float i)
     s_r[g]   = c->r0;
     s_sxy[g] = CFG_SOC_R_PRIOR_A2 * c->r0;
     s_dev[g] = soc_from_ocv(c, ((float)cell_mv(g) * 0.001f) + (i * c->r0)) - s_ekf.x[0];
-
-    s_link_xy[g] = CFG_SOC_LINK_PRIOR_V2;
-    for (uint8_t k = 0u; k < CFG_SOC_LINK_CONFIRM; k++) { s_link_last[g][k] = 1.0f; }
   }
-  s_link_xx = CFG_SOC_LINK_PRIOR_V2;
+
+  if (s_link_ready == 0u)
+  {
+    for (uint16_t g = 0u; g < CFG_TOTAL_CELLS; g++)
+    {
+      s_link_xy[g] = CFG_SOC_LINK_PRIOR_V2;
+      for (uint8_t k = 0u; k < CFG_SOC_LINK_CONFIRM; k++) { s_link_last[g][k] = 1.0f; }
+    }
+    s_link_xx    = CFG_SOC_LINK_PRIOR_V2;
+    s_link_ready = 1u;
+  }
   bms.soc.r_steps = 0u;
   s_prev_ok = 0u;
   s_started = 1u;
@@ -215,7 +226,7 @@ void bms_soc_cycle(uint32_t now_ms)
   if (s_started == 0u)
   {
     bms.soc.valid = 0u;
-    bms.soc.link_max_pct = 100u;      /* sem medida ainda: pack bom */
+    if (s_link_ready == 0u) { bms.soc.link_max_pct = 100u; }   /* sem medida ainda: pack bom */
     if (!fresh || !i_ok) { return; }
     start(&c, ((float)bms.meas.pack_mv * 0.001f) / (float)CFG_TOTAL_CELLS, i);
     publish(c.r0);

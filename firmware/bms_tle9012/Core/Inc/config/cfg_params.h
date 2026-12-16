@@ -27,7 +27,7 @@
 /** Marca e versao do formato. Mudou a struct bms_params_t? Incrementar a versao:
  *  copias de versao diferente sao ignoradas e o firmware volta aos defaults. */
 #define CFG_PARAMS_MAGIC            0x424D5350u  /* "BMSP" */
-#define CFG_PARAMS_VERSION          3u
+#define CFG_PARAMS_VERSION          4u
 
 /* ==========================================================================
  * Tabela de parametros alteraveis sem recompilar
@@ -66,6 +66,31 @@
   X(0x31u, cur_chg_max_a,         uint16_t, CFG_CURRENT_CHG_MAX_A,         1,    375) \
   X(0x40u, soc_cap_mah,           uint16_t, CFG_SOC_CAP_MAH,            1000,  20000) \
   X(0x41u, soc_r0_uohm,           uint16_t, CFG_SOC_R0_UOHM,             500,  50000) \
-  X(0x42u, link_pct,              uint16_t, CFG_SOC_LINK_PCT,           110,    200)
+  X(0x42u, link_pct,              uint16_t, CFG_SOC_LINK_PCT,           110,    200) \
+  X(0x43u, soc_r1_uohm,          uint16_t, CFG_SOC_R1_UOHM,               0,  50000) \
+  X(0x44u, soc_tau1_ds,          uint16_t, CFG_SOC_TAU1_DS,               1,   6000) \
+  X(0x45u, soc_r2_uohm,          uint16_t, CFG_SOC_R2_UOHM,               0,  50000) \
+  X(0x46u, soc_tau2_ds,          uint16_t, CFG_SOC_TAU2_DS,               1,  60000) \
+  X(0x50u, ocv_000_mv,           uint16_t, CFG_SOC_OCV_000,            2000,   4500) \
+  X(0x51u, ocv_005_mv,           uint16_t, CFG_SOC_OCV_005,            2000,   4500) \
+  X(0x52u, ocv_010_mv,           uint16_t, CFG_SOC_OCV_010,            2000,   4500) \
+  X(0x53u, ocv_015_mv,           uint16_t, CFG_SOC_OCV_015,            2000,   4500) \
+  X(0x54u, ocv_020_mv,           uint16_t, CFG_SOC_OCV_020,            2000,   4500) \
+  X(0x55u, ocv_025_mv,           uint16_t, CFG_SOC_OCV_025,            2000,   4500) \
+  X(0x56u, ocv_030_mv,           uint16_t, CFG_SOC_OCV_030,            2000,   4500) \
+  X(0x57u, ocv_035_mv,           uint16_t, CFG_SOC_OCV_035,            2000,   4500) \
+  X(0x58u, ocv_040_mv,           uint16_t, CFG_SOC_OCV_040,            2000,   4500) \
+  X(0x59u, ocv_045_mv,           uint16_t, CFG_SOC_OCV_045,            2000,   4500) \
+  X(0x5Au, ocv_050_mv,           uint16_t, CFG_SOC_OCV_050,            2000,   4500) \
+  X(0x5Bu, ocv_055_mv,           uint16_t, CFG_SOC_OCV_055,            2000,   4500) \
+  X(0x5Cu, ocv_060_mv,           uint16_t, CFG_SOC_OCV_060,            2000,   4500) \
+  X(0x5Du, ocv_065_mv,           uint16_t, CFG_SOC_OCV_065,            2000,   4500) \
+  X(0x5Eu, ocv_070_mv,           uint16_t, CFG_SOC_OCV_070,            2000,   4500) \
+  X(0x5Fu, ocv_075_mv,           uint16_t, CFG_SOC_OCV_075,            2000,   4500) \
+  X(0x60u, ocv_080_mv,           uint16_t, CFG_SOC_OCV_080,            2000,   4500) \
+  X(0x61u, ocv_085_mv,           uint16_t, CFG_SOC_OCV_085,            2000,   4500) \
+  X(0x62u, ocv_090_mv,           uint16_t, CFG_SOC_OCV_090,            2000,   4500) \
+  X(0x63u, ocv_095_mv,           uint16_t, CFG_SOC_OCV_095,            2000,   4500) \
+  X(0x64u, ocv_100_mv,           uint16_t, CFG_SOC_OCV_100,            2000,   4500)
 
 #endif /* CFG_PARAMS_H */
